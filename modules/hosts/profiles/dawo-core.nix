@@ -36,8 +36,11 @@
       dawo.pam.lockout.enable = lib.mkForce true;
       dawo.pam.quality.enable = lib.mkForce true;
 
-      dawo.ssh.enable = lib.mkForce true;
+      dawo.sshBaseline.enable = lib.mkForce true;
       dawo.sysctlBaseline.enable = lib.mkForce true;
       dawo.timesync.enable = lib.mkForce true;
+
+      # A suggestion: a host may turn sshd off.
+      dawo.ssh.enable = lib.mkDefault true;
     };
 }
