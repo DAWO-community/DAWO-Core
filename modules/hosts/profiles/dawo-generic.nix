@@ -62,6 +62,7 @@
 
         # NixOS
         nixos-nix-settings
+        nixos-secrets
         nixos-system
 
         # Programs

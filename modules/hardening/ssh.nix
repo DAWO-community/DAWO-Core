@@ -10,9 +10,12 @@
     { config, lib, ... }:
     let
       cfg = config.dawo.ssh;
+      baseline = config.dawo.sshBaseline;
     in
     {
-      options.dawo.ssh = {
+      options.dawo.ssh.enable = lib.mkEnableOption "sshd";
+
+      options.dawo.sshBaseline = {
         enable = lib.mkEnableOption "hardened OpenSSH crypto + login policy (NCSC/CIS)";
         options.maxAuthTries = lib.mkOption {
           type = lib.types.ints.positive;
@@ -21,20 +24,23 @@
         };
       };
 
-      config = lib.mkIf cfg.enable {
-        # Guard the "no empty/undefined option" rule (#8): a non-positive value
-        # would disable the limit. The positive type already rejects <= 0; the
-        # assertion documents the intent and gives a readable build-time error.
-        assertions = [
-          {
-            assertion = cfg.options.maxAuthTries > 0;
-            message = "dawo.ssh.options.maxAuthTries must be > 0 (0 disables the login-attempt limit).";
-          }
-        ];
+      config = lib.mkMerge [
+        {
+          # Not mkDefault: a conflicting direct setting must fail eval.
+          services.openssh.enable = cfg.enable;
+        }
+        (lib.mkIf baseline.enable {
+          # Guard the "no empty/undefined option" rule (#8): a non-positive value
+          # would disable the limit. The positive type already rejects <= 0; the
+          # assertion documents the intent and gives a readable build-time error.
+          assertions = [
+            {
+              assertion = baseline.options.maxAuthTries > 0;
+              message = "dawo.sshBaseline.options.maxAuthTries must be > 0 (0 disables the login-attempt limit).";
+            }
+          ];
 
-        services.openssh = {
-          enable = lib.mkForce true;
-          settings = {
+          services.openssh.settings = {
             # Forced: the mandatory crypto + login floor.
             PermitRootLogin = lib.mkForce "no";
             # Key-only: no SSH password login (brute-force surface). Local console
@@ -57,9 +63,9 @@
               "hmac-sha2-256-etm@openssh.com"
             ];
             # Tunable: a suggested default a host may raise/lower.
-            MaxAuthTries = lib.mkDefault cfg.options.maxAuthTries;
+            MaxAuthTries = lib.mkDefault baseline.options.maxAuthTries;
           };
-        };
-      };
+        })
+      ];
     };
 }

@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+Breaking:
+
+Due to #195, the SSH hardening moved from `dawo.ssh` to `dawo.sshBaseline`.
+Downstreams that set `dawo.ssh.options.maxAuthTries` should set
+`dawo.sshBaseline.options.maxAuthTries` instead. `dawo.ssh.enable` now only
+turns sshd on or off: it is on by default, a host may set it to `false`, and the
+hardening applies either way.
+
 ## 0.4.0
 
 DAWO now builds on NixOS 26.11 (Zokor), and `dawo-verify` no longer reports
