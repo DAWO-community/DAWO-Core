@@ -84,9 +84,11 @@
       # not yet in a release tag. Move to ?ref=refs/tags/<release> once one
       # contains it; the lock pins the exact revision either way.
       url = "git+https://codeberg.org/DAWO/DAWO-Sextant?ref=main";
-      # No nixpkgs follows: Sextant's Go toolchain override (goFor in its
-      # flake.nix) patches one specific nixpkgs Go; following Core's
-      # nixos-26.05 breaks the installer build with a patch-hunk error.
+      # Follows Core's nixpkgs: Core only uses the agent (Rust), which builds
+      # against it, so the laptop gets no second nixpkgs. Sextant's console
+      # and installer need their own Go patch on Sextant's nixpkgs; Core
+      # never builds those.
+      inputs.nixpkgs.follows = "nixpkgs";
       inputs.disko.follows = "disko";
     };
   };

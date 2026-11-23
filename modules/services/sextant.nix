@@ -17,8 +17,10 @@
   #     the code (administrator rights through polkit);
   #   - the switch to the fleet's configuration (dawo-sextant-adopt.service),
   #     run as a unit so restarting services cannot cut it off;
-  #   - once joined, upstream comin stays off: the fleet's own comin takes
-  #     over after the switch, and no older generation goes back to upstream.
+  #   - once joined, upstream comin stays off in every generation built
+  #     with this block: the fleet's own comin takes over after the switch.
+  #     A generation from before the block knows nothing of the join; picked
+  #     in the boot menu, it follows upstream Core again.
   flake.modules.nixos.services-sextant =
     {
       config,
@@ -42,9 +44,9 @@
         "xfs"
         "vfat"
       ];
-      mounts = lib.filter (fs: lib.elem fs.fsType diskTypes && lib.hasPrefix "/dev/" (fs.device or "")) (
-        lib.attrValues config.fileSystems
-      );
+      mounts = lib.filter (
+        fs: lib.elem fs.fsType diskTypes && (fs.device or null) != null && lib.hasPrefix "/dev/" fs.device
+      ) (lib.attrValues config.fileSystems);
       lanzaboote = config.boot.lanzaboote.enable or false;
 
       # The settings this host makes, as the console's catalog names them
@@ -132,6 +134,7 @@
         ];
         runtimeEnv = {
           DAWO_SEXTANT_REPORT = reportFile;
+          DAWO_SEXTANT_STATE = stateDir;
           DAWO_SEXTANT_URL = lib.optionalString (cfg.options.url != null) cfg.options.url;
         };
         text = builtins.readFile ./sextant/join.sh;
@@ -188,7 +191,19 @@
       imports = [ inputs.sextant.nixosModules.agent ];
 
       options.dawo.sextant = {
-        enable = lib.mkEnableOption "the Sextant agent, so this laptop can later be connected to a Sextant console with a join code";
+        enable = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = ''
+            Whether to enable the Sextant agent, so this laptop can later be
+            connected to a Sextant console with a join code.
+
+            This is for a laptop that runs upstream DAWO-Core. Do not enable
+            it in a fleet's own host configuration: once the laptop has
+            joined, this block keeps comin off for good, so the fleet's own
+            updates would stop too.
+          '';
+        };
         options.url = lib.mkOption {
           type = lib.types.nullOr lib.types.str;
           default = null;
@@ -262,6 +277,7 @@
           environment = {
             DAWO_SEXTANT_STATE = stateDir;
             DAWO_SEXTANT_JOINED = joined;
+            DAWO_SEXTANT_CREDENTIAL = config.services.sextant-agent.credentialFile;
           };
           serviceConfig = {
             Type = "oneshot";
@@ -275,8 +291,9 @@
           };
         };
 
-        # Once joined, this generation and every older one stop following
-        # upstream Core. The fleet configuration brings its own comin.
+        # Once joined, every generation built with this block stops following
+        # upstream Core; a generation from before it does not know to. The
+        # fleet configuration brings its own comin (and leaves this block off).
         systemd.services.comin = lib.mkIf (config.services.comin.enable or false) {
           unitConfig.ConditionPathExists = "!${joined}";
         };

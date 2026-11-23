@@ -198,8 +198,49 @@
         ++ lib.concatLists (lib.mapAttrsToList lockout pamHosts)
         ++ registerIsHonest
       );
+
+      # The Sextant block on a disko host: the report the agent sends with the
+      # join code must carry the layout, the root on a mapped device and the
+      # boot loader, or a console cannot take the laptop over.
+      sextantHost = config.nixosConfigurations.dawo-t495s.extendModules {
+        modules = [ { dawo.sextant.enable = true; } ];
+      };
+      sextantReport = builtins.fromJSON sextantHost.config.environment.etc."dawo/sextant-adopt.json".text;
+      sextantRoot = lib.findFirst (fs: fs.mountPoint == "/") null sextantReport.fileSystems;
+      sextantClaims = [
+        {
+          n = "sextant: report names the disk layout";
+          ok = sextantReport.layout != "";
+        }
+        {
+          n = "sextant: root is on a /dev/mapper device";
+          ok = sextantRoot != null && lib.hasPrefix "/dev/mapper/" sextantRoot.device;
+        }
+        {
+          n = "sextant: report names a boot loader";
+          ok = lib.elem sextantReport.boot.loader [
+            "systemd-boot"
+            "lanzaboote"
+          ];
+        }
+        {
+          # Against the upstream agent module, not this block's own binding:
+          # if Sextant moves joined.json, adopt must follow.
+          n = "sextant: adopt reads the joined.json the agent writes";
+          ok =
+            sextantHost.config.systemd.paths.sextant-agent.pathConfig.PathChanged
+            == sextantHost.config.systemd.services.dawo-sextant-adopt.environment.DAWO_SEXTANT_JOINED;
+        }
+      ];
+      sextantFails = lib.filter (c: !c.ok) sextantClaims;
     in
     {
+      checks.x86_64-linux.sextant-adopt-report =
+        if sextantFails == [ ] then
+          pkgs.runCommand "sextant-adopt-report-ok" { } "echo 'sextant adopt report OK' > $out"
+        else
+          throw "sextant-adopt-report GAP(s): ${lib.concatMapStringsSep "; " (c: c.n) sextantFails}";
+
       checks.x86_64-linux.workplace-baseline =
         if fails == [ ] then
           pkgs.runCommand "workplace-baseline-ok" { } "echo 'workplace baseline OK' > $out"

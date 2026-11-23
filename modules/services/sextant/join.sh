@@ -6,11 +6,24 @@
 #   dawo-sextant-join --resume       retry the switch, at the branch head
 #
 # --progress prints zenity progress lines, for the desktop dialog.
+#
+# Exit status: 0 joined and switched; 1 not joined, nothing changed;
+# 2 usage; 3 joined, but the switch did not finish (run --resume).
 
 usage() {
-  echo "usage: dawo-sextant-join [--name NAME] ${DAWO_SEXTANT_URL:+[}<console-url>${DAWO_SEXTANT_URL:+]} <code>" >&2
-  echo "       dawo-sextant-join --resume" >&2
-  exit 2
+  cat >&2 <<EOF
+usage: sudo dawo-sextant-join [--name NAME] ${DAWO_SEXTANT_URL:+[}<console-url>${DAWO_SEXTANT_URL:+]} <code>
+       sudo dawo-sextant-join --resume
+
+Connects this laptop to your organisation's Sextant console with the code you
+were given, then switches it to your organisation's configuration. Restart the
+laptop afterwards.
+
+  --name NAME   the name this laptop gets in the console
+  --resume      the laptop joined but the switch failed (see the log above it):
+                try the switch again, at the newest configuration
+EOF
+  exit "${1:-2}"
 }
 
 name="" progress="" resume=""
@@ -21,7 +34,7 @@ while [ $# -gt 0 ]; do
     --name=*) name=${1#--name=}; shift ;;
     --progress) progress=1; shift ;;
     --resume) resume=1; shift ;;
-    -h | --help) usage ;;
+    -h | --help) usage 0 ;;
     --*) echo "unknown option $1" >&2; usage ;;
     *) args+=("$1"); shift ;;
   esac
@@ -51,6 +64,7 @@ if [ -z "$resume" ]; then
   step 10 "Checking this laptop's disk and asking the console (it checks your fleet's configuration first; this can take a few minutes)."
   join_args=(join --adopt "$DAWO_SEXTANT_REPORT")
   [ -n "$name" ] && join_args+=(--name "$name")
+  case $url in https://*) ;; *) echo "The console address must start with https:// (got: $url)." >&2; exit 2 ;; esac
   if ! sextant-agent "${join_args[@]}" "$url" "$code" | show; then
     echo "The laptop did not join; nothing on it has changed." >&2
     exit 1
@@ -61,21 +75,27 @@ else
   [ ${#args[@]} -eq 0 ] || usage
   [ -s /var/lib/sextant-agent/joined.json ] || { echo "This laptop has not joined yet." >&2; exit 1; }
   step 40 "Retrying the switch at the newest configuration."
-  systemctl set-environment DAWO_SEXTANT_REV=
+  # A file, not the manager's environment: it reaches only the adopt unit,
+  # and adopt removes it, so an interrupted resume leaves nothing behind
+  # that a later run would pick up unasked.
+  mkdir -p "$DAWO_SEXTANT_STATE"
+  touch "$DAWO_SEXTANT_STATE/resume-at-head"
 fi
 
 # The switch runs as a unit, so a restarting service cannot cut it off.
 # Its output is followed here until it ends.
-journalctl --follow --output=cat --since=now --unit=dawo-sextant-adopt.service | show &
+# The start time is taken before journalctl runs, so no early line is lost,
+# and journalctl itself is the background job, so the trap stops it.
+since="@$(date +%s.%N)"
+journalctl --follow --output=cat --since="$since" --unit=dawo-sextant-adopt.service > >(show) &
 follow=$!
 trap 'kill $follow 2>/dev/null || true' EXIT
 status=0
 systemctl start dawo-sextant-adopt.service || status=$?
-[ -n "$resume" ] && systemctl unset-environment DAWO_SEXTANT_REV
 sleep 1
 if [ "$status" -ne 0 ]; then
   echo "The switch did not finish; the laptop keeps running DAWO-Core and is visible in the console." >&2
   echo "Fix what the console or the log above says, then run: sudo dawo-sextant-join --resume" >&2
-  exit 1
+  exit 3
 fi
 step 100 "Done. Restart this laptop to finish."
