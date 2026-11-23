@@ -31,7 +31,24 @@
           throw "CHANGELOG.md has no release heading (## X.Y.Z - title)"
         else
           builtins.head (builtins.match "## ([0-9]+\\.[0-9]+\\.[0-9]+) .*" (builtins.head headings));
-      flakeRev = inputs.self.rev or inputs.self.dirtyRev or "dirty";
+      # Provenance pin for offline installs: when the flake source carries a
+      # .dawo-flake-rev file (the offline ISO's baked config does), read the rev
+      # from there instead of inputs.self. A git flake has rev/dirtyRev at
+      # eval time, but the baked config on the stick is re-evaluated as a
+      # PATH flake (no rev -> "dirty"), which would otherwise change
+      # system.configurationRevision and /etc/dawo/release, drift the toplevel
+      # derivation away from the baked one, and make the offline install try
+      # to rebuild the world from source. The file holds exactly the value the
+      # ISO-build-time eval saw, so both evals agree. Normal (non-ISO) builds
+      # have no such file and keep using self rev as before.
+      flakeRev =
+        let
+          revFile = inputs.self + "/.dawo-flake-rev";
+        in
+        if builtins.pathExists revFile then
+          lib.removeSuffix "\n" (builtins.readFile revFile)
+        else
+          inputs.self.rev or inputs.self.dirtyRev or "dirty";
       nixpkgsRev = inputs.nixpkgs.rev or inputs.nixpkgs.shortRev or "unknown";
       desktop =
         if config.dawo.desktop.plasma.enable or false then

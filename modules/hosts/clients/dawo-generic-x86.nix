@@ -23,7 +23,7 @@
         # Userland
         maid-dawo-generic
       ];
-      networking.hostName = "hardware-generic-x86";
+      networking.hostName = "dawo-generic-x86";
 
       # Desktop choice (exactly one; see desktop-select).
       dawo.desktop.plasma.enable = true;

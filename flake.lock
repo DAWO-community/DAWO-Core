@@ -329,6 +329,22 @@
         "url": "https://codeberg.org/viperML/nix-maid"
       }
     },
+    "nix-offline-iso": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1791227969,
+        "narHash": "sha256-vBfoZkUt1kLu6tFd5bpFgqCGnO43UWbr/StbEIAIB/8=",
+        "owner": "pete3n",
+        "repo": "nix-offline-iso",
+        "rev": "9744c5e3b9eaef3d9d67930f23d527e74e6fff88",
+        "type": "github"
+      },
+      "original": {
+        "owner": "pete3n",
+        "repo": "nix-offline-iso",
+        "type": "github"
+      }
+    },
     "nixos-hardware": {
       "inputs": {
         "nixpkgs": [
@@ -348,25 +364,6 @@
         "ref": "master",
         "repo": "nixos-hardware",
         "type": "github"
-      }
-    },
-    "nixos-installer": {
-      "inputs": {
-        "disko": "disko_2",
-        "nixpkgs": "nixpkgs_2"
-      },
-      "locked": {
-        "lastModified": 1792554425,
-        "narHash": "sha256-TNNGCeunXPx2hc8kPLlkAmhlMxSlq+0eXxUmol6Mxnw=",
-        "ref": "refs/heads/main",
-        "rev": "5e436067418a410b8265881005560691749ed60e",
-        "revCount": 100,
-        "type": "git",
-        "url": "https://codeberg.org/BerriJ/nixos-installer.git"
-      },
-      "original": {
-        "type": "git",
-        "url": "https://codeberg.org/BerriJ/nixos-installer.git"
       }
     },
     "nixpkgs": {
@@ -470,12 +467,12 @@
         "nix-flatpak": "nix-flatpak",
         "nix-maid": "nix-maid",
         "nixos-hardware": "nixos-hardware",
-        "nixos-installer": "nixos-installer",
         "nixpkgs": "nixpkgs_3",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "rust-overlay": "rust-overlay",
         "sextant": "sextant",
-        "treefmt-nix": "treefmt-nix_2"
+        "treefmt-nix": "treefmt-nix_2",
+        "nix-offline-iso": "nix-offline-iso"
       }
     },
     "rust-overlay": {

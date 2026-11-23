@@ -1,116 +1,91 @@
 # modules/flake-parts/offline-iso.nix
 #
-# The offline install stick, v3. Drops nix-offline-iso and builds on
-# BerriJ/nixos-installer's offline installer instead (new flake input, see
-# below). This REPLACES the previous nix-offline-iso-based module in full,
-# keeps the file path, and still replaces the legacy
-# modules/hosts/installer/dawo-installer-iso.nix host module (delete it if
-# it is still around).
+# The offline install stick, v4. Builds on pete3n/nix-offline-iso
+# (flake input `nix-offline-iso`, pinned by flake.lock). This REPLACES the
+# BerriJ/nixos-installer-based v3 module in full and keeps the file path and
+# the package names, so the run book and CI (.forgejo/workflows/generate-iso.yaml)
+# are unchanged:
 #
-# The architectural change that matters: NOTHING is re-evaluated on the
-# client. The stick carries the host's pre-built
-# config.system.build.toplevel and .diskoScript in the live store
-# (their module stages them via system.extraDependencies) and installs
-# them VERBATIM: their install-host runs the baked diskoScript, then
-# nixos-install --system with the baked toplevel. Every failure the
-# previous design hit - the ftpmirror.gnu.org bash fetch, the provenance
-# drift behind it, the whole getFlake dead end - lived in the other
-# architecture: re-evaluating a pinned config copy on the offline client
-# and hoping it reproduces the baked store paths. Verbatim install makes
-# that class of bug structurally impossible; the offline-equality rules
-# and the environment-dawo-version rewrite are no longer prerequisites
-# of the stick (see the post-install note below for where the latter
-# still matters).
+#   nix build .#installer-iso-dawo-generic-x86
 #
-# New flake input (flake.nix), pinned by flake.lock like any other:
+# How we consume it: nix-offline-iso is a self-contained installer flake meant
+# to be built with --override-input target-... path:<your flake>. We do not
+# build their flake; we import their nix/lib.nix as source and assemble the
+# installer system inside OUR flake via nixosSystem, so the live ISO is
+# evaluated against OUR nixpkgs (26.05) and stays in our store world, exactly
+# like the baked host closure. Their lib is internal API (same bet v3 made on
+# BerriJ's iso/), survivable via the flake.lock pin; re-check on every bump.
 #
-#   nixos-installer.url = "git+https://codeberg.org/BerriJ/nixos-installer.git";
+# What the stick carries (all of it upstream's bake, none of it hand-rolled):
+#   - the host's pre-built config.system.build.toplevel and .diskoScript,
+#     staged into the live store (mkFlakeTargetBake.extraStoreContents),
+#   - the host flake's whole source tree at /iso/nix-cfg with its flake.lock
+#     repinned so every input resolves to a store path that is also baked
+#     (inputSources) — this is upstream's fix for the provenance drift that
+#     killed our v2 design: re-evaluating the baked config offline reproduces
+#     the baked store paths exactly, because the lock pins them,
+#   - the stock installation-cd-minimal console base, empty substituters on
+#     the live daemon (a missing path fails loudly, never hangs on a fetch),
+#     root console + ssh with a known live password, and the `offline-install`
+#     CLI (upstream's cli/offline-install.sh).
 #
-# and remove the now-unused nix-offline-iso input.
+# What OUR front end is: dawo-install, the one-command installer. It asks
+# exactly ONE question — the fleet LUKS passphrase, written mode 600 to
+# /tmp/secret.key (the fleet layout disko-single-nvme-luks reads its
+# install-time key from there; upstream's script knows nothing about LUKS
+# keys) — checks every declared disk is present, then execs
+# `offline-install --host <host>`. From there upstream drives the install
+# unattended except its own "Type YES" wipe confirmation: re-evaluate the baked
+# flake offline, run the baked diskoScript, nixos-install --system with the
+# baked toplevel (--no-root-passwd --no-channel-copy), seed /etc/nixos with
+# the baked config and the input sources into the target store, and verify
+# the installed store by read-back. No network at any step.
 #
-# What their offline module brings (all of it upstream's, none of it
-# ours): the stock installation-cd-minimal base, the staged closures
-# (system.extraDependencies), root console + ssh, a known live password,
-# and - critical offline - substituters forced to empty on the live
-# daemon: a missing store path fails loudly instead of hanging on a
-# download attempt. Their interactive install-host (gum menus, keyboard
-# switcher, optional blkdiscard, per-step wipe confirmations) stays on
-# the stick as a manual fallback.
-#
-# What OUR front end is: dawo-install, the one-command installer. It
-# asks exactly ONE question - the fleet LUKS passphrase, written mode
-# 600 to the path the host's layout reads its install-time key from
-# (dawo.disk.luks.passwordFile; their script knows nothing about LUKS
-# keys) - then runs the whole install unattended from the baked
-# store paths: checks every declared disk is present, a 5-second
-# Ctrl-C window, the verbatim diskoScript, nixos-install --system with
-# the baked toplevel. The same steps their install-host drives
-# interactively, with one prompt instead of its menus and
-# confirmations.
-#
-# Run book (per stick, e.g. host dawo-hp-probook-4g1i):
+# Run book (per stick, e.g. host dawo-generic-x86):
 #
 #   Build (online machine):
-#     nix build .#installer-iso-dawo-hp-probook-4g1i
+#     nix build .#installer-iso-dawo-generic-x86
 #     dd the result to a USB stick
 #
-#   Boot the stick, log in at the console (user "nixos", password
-#   "nixos"; or ssh in). wifi if needed (a wifi key stays in the live
-#   session only):
-#     nmcli device wifi connect "<ssid>" password "<pw>"
+#   Boot the stick, log in at the console (root / "nixos", or ssh in).
 #
 #   Install, one command:
 #     sudo dawo-install
-#   It asks exactly one question: the LUKS passphrase (install-time
-#   unlock key, NO trailing newline, written mode 600 to the layout's
-#   key path; a pre-created non-empty file is used as-is, so
-#   scripted installs skip the prompt). Everything after runs
-#   unattended: declared-disk check, 5-second Ctrl-C window, the baked
-#   diskoScript (partition/format/mount), then nixos-install --system
-#   with the baked closure (--no-channel-copy --no-root-passwd, the
-#   same flags their install-host uses). No network at any step; a
-#   missing store path aborts with a clear error.
+#   It asks exactly one question: the LUKS passphrase (install-time unlock
+#   key, NO trailing newline, written mode 600 to /tmp/secret.key; a
+#   pre-created non-empty file is used as-is, so scripted installs skip the
+#   prompt). Everything after is delegated to offline-install, whose only
+#   brake is its "Type YES to continue" wipe confirmation.
 #
-#   Their interactive install-host stays on the stick as a manual
-#   fallback (host/disk menus, keyboard switcher, optional blkdiscard,
-#   per-step confirmations) for the odd box that needs hand-holding.
-#
-#   Post-install: unlike the previous design, the stick does NOT seed
-#   /etc/nixos with a pinned config copy; the machine joins the fleet
-#   through the normal deploy-rs/comin flow (docs/deploy.md). Offline
-#   post-install REBUILDS are therefore not provided by this stick;
-#   if that ever becomes a requirement, it needs the whole pinned-cfg
-#   seeding plus the provenance-free environment-dawo-version rewrite
-#   (parked in the dawo-version canvas), whatever the installer.
-#   Secure Boot stays off at install time as before (sbctl ceremony
-#   after).
+#   Post-install: unlike v3, the stick DOES seed /etc/nixos with the baked
+#   flake (store-pinned lock + input sources in the target store), so the
+#   machine can re-evaluate and rebuild its own config offline, and it joins
+#   the fleet through the normal deploy-rs/comin flow (docs/deploy.md) for
+#   anything networked. Secure Boot stays off at install time as before
+#   (sbctl ceremony after).
 #
 # Trade-offs, stated plainly:
-#   - The live ISO base is evaluated against OUR nixpkgs (26.05), not
-#     the installer's own pin (unstable) - we consume it as a NixOS
-#     module, not through its lib helpers, exactly so the stick stays in
-#     our store world like the baked closures. Their module's options
-#     are all long-stable ones; still, re-check on every input bump.
-#   - import "${installer}/iso" is internal API, not a flake output:
-#     the same bet on their layout the previous design made on
-#     nix-offline-iso's nix/lib.nix. The flake.lock pin keeps it
-#     survivable; re-check on every bump.
-#   - One ISO still carries one host (see the view below). Their module
-#     supports a fleet-wide stick natively: hand it an unfiltered self
-#     and install-host's host menu does the picking.
-#   - The live `disko` CLI, should anyone run it manually, is the
-#     INSTALLER's disko pin; the actual install always runs the
-#     diskoScript baked from OUR disko pin with the host closure.
-#   - The live keyboard layout is forced to "us" below: their module
-#     defaults to "de", and a plain assignment beats their mkDefault.
-#     install-host's manual flow still offers its own layout switcher
-#     (its question text hardcodes "de"), visible only when run by
-#     hand. The passphrase is the one thing typed into this stick, so
-#     layout accuracy here is LUKS accuracy.
-#   - The wipe confirmations are gone with the questions: after the
-#     LUKS prompt, dawo-install's only brake is the 5-second Ctrl-C
-#     window. For machines that deserve hand-holding, run their
-#     install-host manually; it still asks at every step.
+#   - The live ISO base is evaluated against OUR nixpkgs (26.05), not the
+#     installer repo's own pin — same deliberate choice as v3: we consume
+#     nix/lib.nix as a library, not their flake outputs.
+#   - bakeBuildDependencies = false: the repinned lock makes the offline
+#     re-eval reproduce the baked drvs, so nothing rebuilds on the client and
+#     the ISO only carries runtime closures. Baking targetToplevel.drvPath
+#     instead would realize every build-time output of the whole graph
+#     (huge, and fragile to unrealizable outputs) — upstream documents the
+#     same switch for verbatim-install targets.
+#   - One ISO still carries one host (the one-host `view` below). Upstream's
+#     builder bakes exactly one nixosConfiguration per ISO; pass the whole
+#     self as the target instead to get a fleet-wide stick whose
+#     offline-install --host menu does the picking.
+#   - The live keyboard layout is forced to "us" below; the passphrase is the
+#     one thing typed into this stick, so layout accuracy here is LUKS
+#     accuracy.
+#   - The console stays the interface: this is upstream's CLI variant
+#     (installation-cd-minimal + offline-install). If a graphical installer
+#     is ever wanted, that is their nixos-graphical-offline variant
+#     (GNOME + Calamares), a different module wiring — note Calamares does
+#     its own partitioning and would not drive our disko LUKS layout.
 {
   config,
   inputs,
@@ -119,33 +94,29 @@
   ...
 }:
 let
-  # The stick is x86_64 only, like the fleet (their module hardcodes
-  # x86_64 too).
+  # The stick is x86_64 only, like the fleet.
   system = "x86_64-linux";
 
   # Every name here gets its own stick (package installer-iso-<host>).
-  # A host must declare a non-empty disko layout: the baked diskoScript
-  # is the entire partition/format step, and install-host refuses at
-  # the client if a declared disk device is not present on the machine.
+  # A host must declare a non-empty disko layout: the baked diskoScript is
+  # the entire partition/format step, and offline-install refuses at the
+  # client if a declared disk device is not present on the machine.
   offlineTargets = [
     "dawo-generic-x86"
+    "dawo-generic-x86-gnome"
   ];
-
-  installer = inputs.nixos-installer;
-
-  # Their offline live-ISO module, evaluated against our nixpkgs via
-  # the nixosSystem call below. import "<installer>/iso" is their
-  # module's own entry shape ({ disko, offline }), the same one their
-  # flake wraps as nixosModules.isoOffline; we wrap it ourselves only
-  # so the live disko CLI comes from OUR disko pin instead of theirs.
-  installerModule = import "${installer}/iso" {
-    inherit (inputs) disko;
-    offline = true;
-  };
 
   pkgs = inputs.nixpkgs.legacyPackages.${system};
 
-  # Eval-time guards, as before: fail the ISO build, not the client.
+  # pete3n/nix-offline-iso's shared library, evaluated against our nixpkgs.
+  # The input is flake = false, so inputs.nix-offline-iso is the bare source
+  # path; we never evaluate their flake outputs.
+  shared = import "${inputs.nix-offline-iso}/nix/lib.nix" {
+    nixpkgs = inputs.nixpkgs;
+    builderSource = inputs.nix-offline-iso;
+  };
+
+  # Eval-time guards: fail the ISO build, not the client.
   checkTarget =
     name:
     if !(config.flake.nixosConfigurations ? ${name}) then
@@ -158,23 +129,18 @@ let
       name;
   targets = map checkTarget offlineTargets;
 
-  # The one-command installer. ONE prompt (the fleet LUKS key), then
-  # unattended: the disk(s) the host's layout declares are verified,
-  # then the baked diskoScript and nixos-install with the baked
-  # toplevel - the same steps their install-host drives interactively.
-  # Toplevel, diskoScript and the disk name->device lines are baked in
-  # at ISO build time; this stick installs exactly one host, so the
+  # The one-command installer: ONE prompt (the fleet LUKS key), a fail-fast
+  # check that every disk the host's layout declares is present, then exec
+  # upstream's offline-install --host <host>, which re-evaluates the baked
+  # flake offline (store-pinned lock -> identical store paths), runs the
+  # baked diskoScript, nixos-installs the baked toplevel, seeds /etc/nixos,
+  # and verifies the installed store. The disk name->device lines are baked
+  # in at ISO build time; this stick installs exactly one host, so the
   # passphrase is the only runtime choice left.
   dawoInstall =
     hostName:
     let
       host = config.flake.nixosConfigurations.${hostName};
-      topLevel = host.config.system.build.toplevel;
-      diskoScript = host.config.system.build.diskoScript;
-      # Where the host's disk layout reads its install-time LUKS key. A
-      # layout without the option reads the historic /tmp/secret.key.
-      keyFile = lib.attrByPath [ "dawo" "disk" "luks" "passwordFile" ] "/tmp/secret.key" host.config;
-      keyArg = lib.escapeShellArg keyFile;
       diskLines = lib.concatStringsSep "\n" (
         lib.mapAttrsToList (name: d: "${name} ${d.device}") host.config.disko.devices.disk
       );
@@ -182,10 +148,10 @@ let
     pkgs.writeShellApplication {
       name = "dawo-install";
       runtimeInputs = [
-        pkgs.util-linux
-        # The script calls it directly now (no exec install-host, no
-        # assumptions about the live base's PATH).
-        pkgs.nixos-install-tools
+        pkgs.util-linux # lsblk
+        # offline-install itself is on PATH via the installer module's
+        # environment.systemPackages; it brings nix, nixos-install-tools,
+        # cryptsetup etc. as its own runtimeInputs.
       ];
       text = ''
                 die() {
@@ -236,7 +202,8 @@ let
 
                 # Every disk this host's disko layout declares, checked BEFORE
                 # anything wipes. A missing device dies here with the layout
-                # name, not mid-partition.
+                # name, not mid-partition (and before offline-install's
+                # multi-minute offline re-evaluation).
                 echo "Disk(s) declared by ${hostName}'s layout:"
                 missing=0
                 while read -r name dev; do
@@ -251,39 +218,12 @@ let
         EOF
                 [ "$missing" -eq 0 ] || die "a declared disk is missing; fix the host or the machine"
 
-                # Their install-host asks per-step confirmations here; this is
-                # the one-prompt flow, so the 5-second Ctrl-C window is the
-                # brake. https://codeberg.org/BerriJ/nixos-installer
                 echo
-                echo "Wiping the disk(s) above and installing ${hostName} in 5 seconds."
-                echo "Ctrl-C NOW to abort."
-                for i in 5 4 3 2 1; do
-                  echo "  ...$i"
-                  sleep 1
-                done
+                echo "Delegating to offline-install --host ${hostName} (offline re-eval of"
+                echo "the baked flake, baked diskoScript, nixos-install of the baked"
+                echo "toplevel). Its 'Type YES' prompt is the wipe confirmation."
                 echo
-
-                # Partition/format/mount, verbatim from the baked script. The
-                # standard umask, whatever the caller's: disko creates the
-                # subvolume roots (/, /nix, /home) with it.
-                umask 022
-                ${diskoScript}
-
-                sync
-                chmod o+rx /mnt
-
-                # Their install-host's exact invocation, flags verbatim:
-                # one command, no channel copy, no root-password question.
-                # The closure is in the live store and the daemon has empty
-                # substituters, so this either completes or fails loudly.
-                nixos-install \
-                  --no-channel-copy \
-                  --no-root-passwd \
-                  --system ${topLevel} \
-                  --root /mnt
-
-                echo
-                echo "Done. Power off, remove the stick, boot the machine."
+                exec offline-install --host ${hostName}
       '';
     };
 
@@ -292,60 +232,83 @@ let
     let
       host = config.flake.nixosConfigurations.${hostName};
 
-      # One-config view of this flake, same trick as the previous
-      # design: their hosts.nix enumerates installable hosts from
-      # self.nixosConfigurations, pre-evaluates the installer's
-      # host->toplevel/diskoScript and host->device tables at ISO build
-      # time, and their install-host turns those tables into the client
-      # menus. Handing it a one-host view bakes exactly one installable
-      # machine into the stick; an unfiltered self builds a fleet-wide
-      # stick instead (their host menu does the picking).
-      #
-      # The lib fallback: their module reads self.lib.flake-origin or
-      # null, and `or` only guards the LAST attribute - a flake without
-      # a lib output would explode on the missing self.lib itself.
-      # flake-parts does not create lib by default, so the view always
-      # carries one: the real one if we expose flake.lib, an empty
-      # attrset as the no-origin offline stand-in.
+      # One-host view of this flake. mkFlakeTargetBake bakes exactly one
+      # nixosConfiguration's closure into the ISO, and the baked /iso/nix-cfg
+      # (a copy of this view's source with the store-pinned lock) exposes
+      # exactly this host to offline-install --host. Hand the unfiltered
+      # self in instead for a fleet-wide stick.
       view = self // {
-        lib = self.lib or { };
         nixosConfigurations = {
           ${hostName} = host;
         };
       };
+
+      bake = shared.mkFlakeTargetBake {
+        inherit system;
+        targetFlake = view;
+        variantName = "dawo-offline-${hostName}";
+        # Verbatim install: the repinned lock reproduces the baked drvs, so
+        # nothing rebuilds on the client. The input SOURCES are always baked
+        # (inputSources) so the offline re-eval resolves; the build closure
+        # is not (see header trade-offs).
+        bakeBuildDependencies = false;
+      };
+
+      # Provenance pin: the baked config is re-evaluated at install time as a
+      # PATH flake, where self has no rev — but the ISO-build-time eval ran as
+      # a git flake and dawo-version baked self's rev into
+      # system.configurationRevision / /etc/dawo/release. That alone drifts
+      # the toplevel drv off the baked one, and the offline install then tries
+      # to rebuild everything from source (the ftpmirror.gnu.org bash fetch).
+      # Write the exact rev the build-time eval saw into the baked source;
+      # dawo-version prefers this file, so both evals produce identical drvs.
+      cfgDir = pkgs.runCommand "dawo-offline-cfg-${hostName}" { } ''
+        cp -rT ${bake.flakeCfgDir} $out
+        chmod -R u+w $out
+        printf '%s' ${lib.escapeShellArg (self.rev or self.dirtyRev or "dirty")} > $out/.dawo-flake-rev
+      '';
     in
     inputs.nixpkgs.lib.nixosSystem {
       inherit system;
-      specialArgs = {
-        self = view;
-      };
       modules = [
-        installerModule
+        # Live daemon offline: empty substituters/registry, flakes on. A
+        # missing store path fails loudly instead of hanging on a fetch.
+        shared.offlineNixModule
 
-        # This stick's front end plus the one command their flow depends
-        # on but nothing guarantees: install-host's final step is
-        # `nixos-install`; do not assume the installation-cd base ships
-        # it, put it on PATH explicitly (nixos-install-tools also brings
-        # nixos-generate-config and nixos-enter for offline recovery
-        # work on the stick). environment.systemPackages is a list
-        # merge, so their install-host, disko, gum, fzf etc. stay on
-        # PATH alongside dawo-install.
-        {
-          # Live-session keyboard: their module defaults to "de", a
-          # plain assignment beats their mkDefault.
-          console.keyMap = "us";
+        # Stock console base (installation-cd-minimal).
+        shared.baseCliInstaller
 
-          environment.systemPackages = [
-            pkgs.nixos-install-tools
+        # Upstream's CLI installer environment: offline-install +
+        # partition-help + cryptsetup/lvm2/tmux, root password "nixos",
+        # sshd with root login, the seed-nix-cfg boot service (copies
+        # /iso/nix-cfg to /tmp/nix-cfg), plus OUR front end.
+        (shared.mkOfflineCliInstallerModule {
+          extraPackages = _pkgs: [
             (dawoInstall hostName)
           ];
+        })
+
+        # The ISO image itself: /iso/nix-cfg = the target flake source with
+        # the store-pinned lock (plus .dawo-flake-rev, see cfgDir above); the
+        # live store additionally carries the baked toplevel, diskoScript and
+        # every flake input source.
+        (shared.mkIsoModule {
+          cfgDir = cfgDir;
+          extraStoreContents = bake.extraStoreContents;
+        })
+
+        {
+          # Live-session keyboard: force "us" — the passphrase is the one
+          # thing typed into this stick, so layout accuracy here is LUKS
+          # accuracy.
+          console.keyMap = "us";
         }
       ];
     };
 in
 {
   # One stick per offline target:
-  #   nix build .#installer-iso-dawo-hp-probook-4g1i
+  #   nix build .#installer-iso-dawo-generic-x86
   flake.packages.${system} = lib.genAttrs (map (host: "installer-iso-${host}") targets) (
     name: (isoFor (lib.removePrefix "installer-iso-" name)).config.system.build.isoImage
   );

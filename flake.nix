@@ -74,7 +74,19 @@
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.darwin.follows = "";
     };
-    nixos-installer.url = "git+https://codeberg.org/BerriJ/nixos-installer.git";
+    # Offline install stick builder (modules/flake-parts/offline-iso.nix). We
+    # consume its nix/lib.nix as source and assemble the ISO inside our own
+    # flake, so the packages keep the installer-iso-<host> names and the live
+    # installer is evaluated against OUR nixpkgs pin. flake = false: we need
+    # only the source tree, not their flake outputs (which would drag their
+    # determinate/target inputs into our lock). Pinned by flake.lock like any
+    # other input.
+    nix-offline-iso = {
+      type = "github";
+      owner = "pete3n";
+      repo = "nix-offline-iso";
+      flake = false;
+    };
     # The Sextant agent, for the opt-in dawo.sextant block: a laptop can be
     # connected to a Sextant console later and taken over in place. A fleet
     # repository that consumes the core points this at its own Sextant

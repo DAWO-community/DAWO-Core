@@ -20,8 +20,8 @@
         inputs.nixos-hardware.nixosModules.common-pc-laptop
         inputs.nixos-hardware.nixosModules.common-pc-ssd
         inputs.nixos-hardware.nixosModules.common-cpu-intel # incl. microcode
-        inputs.nixos-hardware.nixosModules.common-cpu-amd # incl. microcode
         inputs.nixos-hardware.nixosModules.common-gpu-intel
+        inputs.nixos-hardware.nixosModules.common-cpu-amd # incl. microcode
         inputs.nixos-hardware.nixosModules.common-gpu-amd
       ];
 
@@ -29,9 +29,13 @@
       # redistributable-flagged, and a machine whose wifi does not come up
       # cannot be fixed remotely.
       hardware.enableAllFirmware = lib.mkDefault true;
+      hardware.enableRedistributableFirmware = lib.mkDefault true;
 
       boot.kernelPackages = pkgs.linuxPackages_latest;
-
+      boot.kernelModules = [
+        "kvm-amd"
+        "kvm-intel"
+      ];
       # Only what the common-* profiles do not already bring. ahci, nvme,
       # sd_mod, usbhid and xhci_pci are in the default set, so listing them
       # again would suggest this module is doing work it is not. These four are
@@ -40,12 +44,12 @@
       boot.initrd.availableKernelModules = [
         "rtsx_pci_sdmmc"
         "sdhci_pci"
+        "xhci_pci"
+        "xhci_pci_renesas"
+        "nvme"
         "uas"
+        "sd_mod"
         "usb_storage"
-      ];
-      boot.kernelModules = [
-        "kvm-intel"
-        "kvm-amd"
       ];
     };
 }
