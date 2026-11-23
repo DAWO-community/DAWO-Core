@@ -68,6 +68,7 @@
         services-audio
         services-auto-update
         services-update-status
+        services-sextant
         services-flatpak
         services-printing
         services-scanning

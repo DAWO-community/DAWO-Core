@@ -75,6 +75,15 @@
       inputs.darwin.follows = "";
     };
     nixos-installer.url = "git+https://codeberg.org/BerriJ/nixos-installer.git";
+    # The Sextant agent, for the opt-in dawo.sextant block: a laptop can be
+    # connected to a Sextant console later and taken over in place. A fleet
+    # repository that consumes the core points this at its own Sextant
+    # (dawo.inputs.sextant.follows = "sextant"), so one agent module exists.
+    sextant = {
+      url = "git+https://codeberg.org/DAWO/DAWO-Sextant";
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.disko.follows = "disko";
+    };
   };
   outputs = inputs: inputs.flake-parts.lib.mkFlake { inherit inputs; } (inputs.import-tree ./modules);
 }

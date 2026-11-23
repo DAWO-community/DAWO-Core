@@ -30,6 +30,14 @@
       ];
       networking.hostName = "dawo-hp-probook-4g1i-gnome";
 
+      # What this host was installed with, for the opt-in Sextant agent
+      # (dawo.sextant): a console that takes the laptop over checks its
+      # fleet configuration against these.
+      dawo.sextant.options = {
+        hardware = "hardware-hp-probook-4g1i";
+        layout = "disko-single-nvme-luks";
+      };
+
       # Desktop choice (exactly one; see desktop-select).
       dawo.desktop.gnome.enable = true;
 
