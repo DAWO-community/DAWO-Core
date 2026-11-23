@@ -80,8 +80,13 @@
     # repository that consumes the core points this at its own Sextant
     # (dawo.inputs.sextant.follows = "sextant"), so one agent module exists.
     sextant = {
-      url = "git+https://codeberg.org/DAWO/DAWO-Sextant";
-      inputs.nixpkgs.follows = "nixpkgs";
+      # Sextant main on Codeberg: adoption (design 0022) is merged there but
+      # not yet in a release tag. Move to ?ref=refs/tags/<release> once one
+      # contains it; the lock pins the exact revision either way.
+      url = "git+https://codeberg.org/DAWO/DAWO-Sextant?ref=main";
+      # No nixpkgs follows: Sextant's Go toolchain override (goFor in its
+      # flake.nix) patches one specific nixpkgs Go; following Core's
+      # nixos-26.05 breaks the installer build with a patch-hunk error.
       inputs.disko.follows = "disko";
     };
   };

@@ -433,6 +433,22 @@
         "type": "github"
       }
     },
+    "nixpkgs_4": {
+      "locked": {
+        "lastModified": 1794042290,
+        "narHash": "sha256-ziZn2PvCJE5JEEpqTdxXwJpPB+L3YqoCpTAMCzyaP3U=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "f4a03c008967841f2a0b3cb7c436fc6fc31671f6",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixos-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "pre-commit": {
       "inputs": {
         "flake-compat": "flake-compat_3",
@@ -474,6 +490,7 @@
         "nixpkgs": "nixpkgs_3",
         "nixpkgs-unstable": "nixpkgs-unstable",
         "rust-overlay": "rust-overlay",
+        "sextant": "sextant",
         "treefmt-nix": "treefmt-nix_2"
       }
     },
@@ -495,6 +512,28 @@
         "owner": "oxalica",
         "repo": "rust-overlay",
         "type": "github"
+      }
+    },
+    "sextant": {
+      "inputs": {
+        "disko": [
+          "disko"
+        ],
+        "nixpkgs": "nixpkgs_4"
+      },
+      "locked": {
+        "lastModified": 1795519600,
+        "narHash": "sha256-RSSF/qgdW5HJTeiWhtAY0DfJquyWfQ03FT7dZhJ5gx4=",
+        "ref": "main",
+        "rev": "4e91a08e246cc305d01e370c8a45f7e8930f604c",
+        "revCount": 1031,
+        "type": "git",
+        "url": "https://codeberg.org/DAWO/DAWO-Sextant"
+      },
+      "original": {
+        "ref": "main",
+        "type": "git",
+        "url": "https://codeberg.org/DAWO/DAWO-Sextant"
       }
     },
     "systems": {
