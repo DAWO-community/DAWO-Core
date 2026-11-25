@@ -14,6 +14,15 @@
   `dawo.pam.lockout.services` should drop them #178 #179
 - fix(hardening): the lockout also covers polkit and the Plasma screen locker,
   which ask for a password without going through login #178 #179
+- feat(services): `dawo.identity`, opt-in directory login through SSSD (LDAPS),
+  with optional Kerberos single sign-on: a ticket at login, and Firefox and
+  Chromium sign in to the identity provider with it (SPNEGO). Directory users
+  can be made device administrators (`adminUsers`, through local wheel) and be
+  listed on the login screen. With a realm, a host keytab (`keytabFile`) is
+  required, so SSSD checks that a ticket comes from the KDC. Without
+  `allowGroups` every account in the search base can log in. Overlays that
+  declare their own `dawo.identity` option must drop it. See
+  `modules/services/services.md`.
 - feat(services): `dawo.sextant`, an opt-in Sextant agent. A laptop installed
   with DAWO-Core can later be connected to a Sextant console with a join code
   and is taken over in place, keeping its disk (Sextant design 0022). Enable
