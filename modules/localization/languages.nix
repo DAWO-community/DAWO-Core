@@ -146,16 +146,32 @@
           '';
         };
 
+        options.userLanguage = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = ''
+            Let the user change the desktop language in Settings: every
+            language in `offer` is generated, and on GNOME the chosen language
+            is applied at login.
+
+            Off: `offer` defaults to none, so only `systemLanguage` and
+            `regionalFormats` exist on the device, and only a rebuild changes
+            the language.
+          '';
+        };
+
         options.offer = lib.mkOption {
           type = lib.types.listOf (lib.types.enum known);
-          default = known;
+          default = if cfg.options.userLanguage then known else [ ];
+          defaultText = lib.literalExpression "if userLanguage then all languages else [ ]";
           example = [
             "nl"
             "en"
           ];
           description = ''
             Languages generated on the device, and therefore selectable by a
-            user without a rebuild. Defaults to all of them.
+            user without a rebuild. Defaults to all of them (none with
+            `userLanguage` off).
 
             Trim it where the disk is tight or a deployment wants a shorter menu.
             `systemLanguage` and `regionalFormats` are always generated whether
@@ -232,23 +248,25 @@
         # runs before the graphical session and gives the manager the user's
         # own choice. Plasma reads its own plasma-localerc and needs nothing,
         # so the unit is only there with GNOME.
-        systemd.user.services.dawo-user-language = lib.mkIf (config.dawo.desktop.gnome.enable or false) {
-          description = "Use the language the user chose in Settings";
-          wantedBy = [ "graphical-session-pre.target" ];
-          before = [ "graphical-session-pre.target" ];
-          serviceConfig = {
-            Type = "oneshot";
-            ExecStart = pkgs.writeShellScript "dawo-user-language" ''
-              lang=$(${pkgs.systemd}/bin/busctl --system get-property org.freedesktop.Accounts \
-                "/org/freedesktop/Accounts/User$(${pkgs.coreutils}/bin/id -u)" \
-                org.freedesktop.Accounts.User Language 2>/dev/null \
-                | ${pkgs.gnused}/bin/sed -n 's/^s "\(.\+\)"$/\1/p')
-              if [ -n "$lang" ]; then
-                ${pkgs.systemd}/bin/systemctl --user set-environment LANG="$lang"
-              fi
-            '';
-          };
-        };
+        systemd.user.services.dawo-user-language =
+          lib.mkIf (cfg.options.userLanguage && (config.dawo.desktop.gnome.enable or false))
+            {
+              description = "Use the language the user chose in Settings";
+              wantedBy = [ "graphical-session-pre.target" ];
+              before = [ "graphical-session-pre.target" ];
+              serviceConfig = {
+                Type = "oneshot";
+                ExecStart = pkgs.writeShellScript "dawo-user-language" ''
+                  lang=$(${pkgs.systemd}/bin/busctl --system get-property org.freedesktop.Accounts \
+                    "/org/freedesktop/Accounts/User$(${pkgs.coreutils}/bin/id -u)" \
+                    org.freedesktop.Accounts.User Language 2>/dev/null \
+                    | ${pkgs.gnused}/bin/sed -n 's/^s "\(.\+\)"$/\1/p')
+                  if [ -n "$lang" ]; then
+                    ${pkgs.systemd}/bin/systemctl --user set-environment LANG="$lang"
+                  fi
+                '';
+              };
+            };
 
         i18n = {
           defaultLocale = localeOf cfg.options.systemLanguage;
