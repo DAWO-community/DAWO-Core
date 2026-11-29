@@ -79,8 +79,9 @@ Other changes:
 - fix(users): the deploy account has a shell again (nologin since 0.1.1) #125
 - fix(disko): the offline installer's umask no longer leaks into the
   installed system (`/nix` was 0700, black screen after LUKS) #148
-- docs: choosing a desktop, FreeIPA recipe, two ways to provision, FIDO2 disk
-  unlock, comparison with RHEL image mode, pitfalls, roadmap #207 #208
+- docs: choosing a desktop, FreeIPA recipe, provisioning (Sextant or the
+  offline stick; the inspoelstraat runbook moved to the wiki), FIDO2 disk
+  unlock, comparison with RHEL image mode, pitfalls, roadmap #207 #208 #221
 
 ## 0.2.0
 
