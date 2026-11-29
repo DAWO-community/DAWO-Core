@@ -9,7 +9,7 @@ differ in setup effort and in how well they scale.
 | Per laptop | boot the stick, run `sudo dawo-install`, type the disk passphrase | boot from the network; the station installs, many at once |
 | Network | none needed: the ISO carries the whole system | only the station needs the internet |
 | Good for | a few laptops, a laptop without a wired port, and setting up the inspoelstraat station itself | batches: a dozen laptops or more |
-| Runbook | below | [inspoelstraat runbook](INSPOEL-RUNBOOK.md) |
+| Runbook | below | [Provisioning on the wiki](https://codeberg.org/DAWO/DAWO-Core/wiki/Provisioning) |
 
 ## USB stick
 
@@ -38,3 +38,7 @@ The station images laptops over PXE on its own switch, so the location's
 network (which often isolates clients) does not matter, and it serves the
 system from its local cache, so each laptop after the first is quick.
 The station itself is installed from a USB stick.
+
+What the station runs and the steps per batch are on the
+[wiki](https://codeberg.org/DAWO/DAWO-Core/wiki/Provisioning), where they can
+change with the tooling without a core release.

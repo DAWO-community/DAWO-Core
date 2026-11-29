@@ -6,7 +6,6 @@
 
 - [Install a device](./operators/deploy.md)
 - [Two ways to provision](./operators/provisioning.md)
-- [Image a batch (inspoelstraat)](./operators/imaging.md)
 - [Secure Boot and TPM2](./operators/secureboot.md)
 - [Users on a device](./operators/users.md)
 - [Choosing a desktop](./operators/desktop-choice.md)
