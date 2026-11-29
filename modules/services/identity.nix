@@ -259,6 +259,13 @@
           the user from the card. Needs tlsCaCertFile: the directory CA that
           issued the users' certificates'';
 
+        smartcard.authenticator = lib.mkEnableOption ''
+          the Yubico Authenticator (from nixpkgs), with which users manage
+          their own YubiKey: OATH codes, PINs, FIDO2 credentials. Off by
+          default: not every organisation wants people to change their keys
+          themselves. Needs smartcard.enable (it talks to the key through
+          pcscd)'';
+
         waitForProvider = lib.mkOption {
           type = lib.types.bool;
           default = true;
@@ -279,6 +286,10 @@
               {
                 assertion = id.ldapUri != "" && id.searchBase != "";
                 message = "dawo.identity: ldapUri and searchBase are required.";
+              }
+              {
+                assertion = id.smartcard.authenticator -> id.smartcard.enable;
+                message = "dawo.identity.smartcard.authenticator needs smartcard.enable: the Authenticator talks to the key through pcscd.";
               }
               {
                 assertion = lib.hasPrefix "ldaps://" id.ldapUri;
@@ -491,6 +502,10 @@
             ];
 
             services.pcscd.enable = true;
+            # From nixpkgs and not as Flatpak: the Flatpak bundles its own
+            # pcsc-lite client, newer than the system pcscd, held the card
+            # after it was re-inserted and hung the Plasma lock screen.
+            environment.systemPackages = lib.optional id.smartcard.authenticator pkgs.yubioath-flutter;
             # The card's PKCS#11 module, for p11_child (through p11-kit) and
             # for Firefox.
             environment.etc."pkcs11/modules/opensc.module".text = ''
