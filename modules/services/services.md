@@ -84,6 +84,10 @@ dawo.identity = {
   the switch to get the group.
 - `listUsersAtLogin` shows the directory's users on the login screen. Only for
   small directories: SSSD enumerates all of it.
+- `smartcard.enable` logs in with the certificate on a smart card or YubiKey
+  (PIV) and the PIN; `smartcard.authenticator` adds the Yubico Authenticator,
+  with which users manage their own key. Off by default: not every
+  organisation wants that. Recipe: `docs/freeipa.md`.
 - Logins keep working offline from SSSD's cache for `offlineLoginDays`.
 
 ## Sextant agent (opt-in)
