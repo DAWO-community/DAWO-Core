@@ -26,6 +26,12 @@ the pilot's own devices and double as worked examples of the "pick" and
 "compose" paths. They are not a statement that the core supports those models
 for anyone else.
 
+Tested on the generic profiles without a model module: the HP EliteBook
+835 G8 (Ryzen 3 PRO 5450U, `dawo-generic-x86`, 2026-11-29): graphics,
+wifi, the TPM, Secure Boot and firmware updates (fwupd) worked;
+it has no wired port, so install from a USB stick and use a USB-C dongle
+or wifi afterwards.
+
 What the core does owe a downstream is a first boot. `hardware-generic-intel`
 and `hardware-generic-amd` exist so day one is a deployment rather than a
 hardware module to write before anything runs at all. They know nothing about
