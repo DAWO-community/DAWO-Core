@@ -74,6 +74,7 @@
         services-auto-update
         services-update-status
         services-identity
+        services-sextant
         services-flatpak
         services-printing
         services-scanning
