@@ -81,3 +81,28 @@ Network install over wired PXE from an operator laptop, so machines are imaged
 without a USB stick each. The netboot installer image lives in this flake; the
 operator-side serving tooling lives in the separate dawo-netboot add-on repo.
 Scales to fleet provisioning toward 1.0.
+
+### From the 0.3.0 hardware test
+
+Found on an HP EliteBook 835 G8 with FreeIPA and a YubiKey (2026-11-29);
+see [choosing a desktop](desktop-choice.md) and
+[directory login](freeipa.md).
+
+- **Keyring without a password.** A smart-card login has no password to
+  open GNOME Keyring or KWallet. Unlock it with the YubiKey or the TPM;
+  the preferred route is oo7 (the Secret Service in Rust) with its key
+  sealed by systemd-creds to the TPM2.
+- **FIDO2 disk unlock as an option.** `dawo.diskUnlock.fido2`, next to
+  TPM2: the YubiKey and its PIN at boot. Proven by hand on the test laptop
+  (see [Secure Boot and TPM2](secureboot-tpm.md)).
+- **Keytab provisioning through Sextant.** The host keytab is the one piece
+  of directory login that is still placed by hand. Sextant enrols the host
+  and delivers the keytab at join time.
+- **Enforced maximums, shown as managed.** An organisation sets a limit
+  (lock the screen after at most 5 minutes) and the user may choose
+  something stricter. The settings app says "managed by your
+  organisation" instead of greying a switch out or silently not saving.
+- **Lock on card removal as an option** for both desktops (GNOME has it,
+  Plasma needs a udev rule).
+- **Plasma:** switching users ends in a black screen; SDDM offers no
+  network control at the login screen.
