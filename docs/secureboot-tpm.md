@@ -86,3 +86,50 @@ Notes:
 - After a TPM unlock the network/sshd can take a minute; "no route to host" while
   polling is not a failed unlock — check the screen (no LUKS prompt = success).
 - PCR 7 binding proved stable across generations on the ProBook 4 G1i.
+
+## HP Sure Start: getting into Setup Mode (EliteBook 835 G8, 2026-11-29)
+
+HP protects the Secure Boot keys, so `sbctl enroll-keys` refuses while
+`SetupMode` is 0. In the BIOS (F10), under Security → Secure Boot
+Configuration:
+
+1. turn off **Secure Boot Keys Protection** (HP Sure Start);
+2. choose **Clear Secure Boot keys**; at the next boot HP asks for a
+   four-digit code shown on screen;
+3. check from Linux that the firmware is in Setup Mode before enrolling:
+   `sbctl status`, or the last byte of
+   `/sys/firmware/efi/efivars/SetupMode-*` is 1;
+4. `sudo sbctl enroll-keys --microsoft`, then turn Secure Boot on.
+
+## FIDO2 instead of the TPM
+
+TPM2 unlock is convenience: a stolen laptop boots to its login screen
+without anyone typing anything, and the disk is as safe as that login
+screen. A FIDO2 key (a YubiKey) in a LUKS slot asks for the key and its
+PIN at boot instead: possession and knowledge, before anything is
+decrypted. On the test laptop it was quick enough that the TPM slot was
+removed again.
+
+Enrol each key (keep the passphrase in slot 0 as break-glass):
+
+```
+sudo systemd-cryptenroll --fido2-device=/dev/hidraw<N> \
+  --fido2-with-client-pin=yes /dev/disk/by-partlabel/disk-main-luks
+```
+
+and let the initrd use it:
+
+```nix
+boot.initrd.systemd.fido2.enable = true;
+boot.initrd.luks.devices.crypted-main.crypttabExtraOpts = [ "fido2-device=auto" ];
+```
+
+Notes:
+- With `pcscd` running, libfido2 sees each YubiKey twice (over hidraw and
+  over PC/SC) and `--fido2-device=auto` stops with "More than one FIDO
+  device found". Give the hidraw path (`systemd-cryptenroll
+  --fido2-device=list` shows it).
+- Enrol a second key for every user, or a lost key means the passphrase.
+- FIDO2 does not need Secure Boot to be safe, unlike TPM2 unlock (PCR 7);
+  Secure Boot still protects the boot chain itself.
+- A core option for this (`dawo.diskUnlock.fido2`) is on the roadmap.
