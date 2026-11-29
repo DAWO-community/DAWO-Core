@@ -14,6 +14,14 @@
   `dawo.pam.lockout.services` should drop them #178 #179
 - fix(hardening): the lockout also covers polkit and the Plasma screen locker,
   which ask for a password without going through login #178 #179
+- feat(services): `dawo.sextant`, an opt-in Sextant agent. A laptop installed
+  with DAWO-Core can later be connected to a Sextant console with a join code
+  and is taken over in place, keeping its disk (Sextant design 0022). Enable
+  the option, rebuild, open "Connect to Sextant" in the application menu or run
+  `sudo dawo-sextant-join <url> <code>`, then restart (`--resume` retries a
+  switch that failed). Off by default; adds the `sextant` flake input.
+  Fleets that consume the core should set `inputs.dawo.inputs.sextant.follows = "sextant"`,
+  and should not enable `dawo.sextant` in their own hosts.
 
 ## 0.2.0
 
