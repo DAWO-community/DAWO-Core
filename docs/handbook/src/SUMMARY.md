@@ -9,6 +9,7 @@
 - [Secure Boot and TPM2](./operators/secureboot.md)
 - [Users on a device](./operators/users.md)
 - [Choosing a desktop](./operators/desktop-choice.md)
+- [Directory login with FreeIPA](./operators/freeipa.md)
 
 # Concepts
 
