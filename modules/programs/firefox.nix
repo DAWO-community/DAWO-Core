@@ -136,8 +136,11 @@
               # "force_installed" and "normal_installed".
               ExtensionSettings = {
                 "*".installation_mode = "allowed"; # users may install add-ons themselves; set to "blocked" to allow only the ones listed below
-                # Plasma Integration is installed from the pinned Nix store file.
-                # Firefox's own extension update checks are separate.
+              }
+              # Plasma Integration is installed from the pinned Nix store file,
+              # on Plasma only: elsewhere it has nothing to talk to.
+              # Firefox's own extension update checks are separate.
+              // lib.optionalAttrs (config.dawo.desktop.plasma.enable or false) {
                 "plasma-browser-integration@kde.org" = {
                   install_url = "file://${plasmaIntegrationXpi}";
                   installation_mode = "force_installed";
