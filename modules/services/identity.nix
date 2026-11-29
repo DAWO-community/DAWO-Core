@@ -75,6 +75,22 @@
           description = "Where POSIX groups live in the directory. Empty searches the whole base.";
         };
 
+        schema = lib.mkOption {
+          type = lib.types.enum [
+            "rfc2307"
+            "rfc2307bis"
+          ];
+          default = "rfc2307";
+          example = "rfc2307bis";
+          description = ''
+            How the directory records group members. rfc2307 lists member
+            names (memberUid), as OpenLDAP's nis schema does; rfc2307bis lists
+            member DNs (member), as FreeIPA and 389 Directory Server do. With
+            the wrong one, nobody is in any group, and allowGroups lets nobody
+            in.
+          '';
+        };
+
         bindDN = lib.mkOption {
           type = lib.types.str;
           default = "";
@@ -245,7 +261,7 @@
                   ldap_uri = id.ldapUri;
                   ldap_search_base = id.searchBase;
                   # POSIX groups by memberUid.
-                  ldap_schema = "rfc2307";
+                  ldap_schema = id.schema;
                   ldap_tls_reqcert = "demand";
                   # SSSD's offline back-off doubles up to an hour, which
                   # assumes a server on a fixed network. A laptop suspends and
