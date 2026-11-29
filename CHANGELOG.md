@@ -77,6 +77,15 @@ Breaking:
 - feat(services): `dawo.tailscale`, an opt-in Tailscale client joined to the
   organisation's tailnet (usually Headscale). The coordination server must be
   named, and upstream logging to Tailscale Inc is off
+- feat(services): `dawo.identity`, opt-in directory login through SSSD (LDAPS),
+  with optional Kerberos single sign-on: a ticket at login, and Firefox and
+  Chromium sign in to the identity provider with it (SPNEGO). Directory users
+  can be made device administrators (`adminUsers`, through local wheel) and be
+  listed on the login screen. With a realm, a host keytab (`keytabFile`) is
+  required, so SSSD checks that a ticket comes from the KDC. Without
+  `allowGroups` every account in the search base can log in. Overlays that
+  declare their own `dawo.identity` option must drop it. See
+  `modules/services/services.md`.
 
 ## 0.2.0
 
