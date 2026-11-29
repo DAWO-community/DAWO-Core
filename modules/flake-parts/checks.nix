@@ -114,9 +114,23 @@
         ok = (rule.verify or "") != "" && (rule.why or "") != "" && (rule.severity or "") != "";
       }) register;
 
+      # What belongs to one desktop and not the other.
+      perDesktop = [
+        {
+          n = "gnome: no Epiphany, which reads none of the browser policies";
+          ok = !(hasPkg hosts.gnome "epiphany");
+        }
+        {
+          n = "gnome: Firefox opens web links";
+          ok =
+            (hosts.gnome.config.xdg.mime.defaultApplications."x-scheme-handler/https" or null)
+            == "firefox.desktop";
+        }
+      ];
+
       claims = name: cfg: works name cfg ++ refuses name cfg;
       fails = lib.filter (c: !c.ok) (
-        lib.concatLists (lib.mapAttrsToList claims hosts) ++ registerIsHonest
+        lib.concatLists (lib.mapAttrsToList claims hosts) ++ registerIsHonest ++ perDesktop
       );
     in
     {
