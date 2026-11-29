@@ -75,6 +75,22 @@
       inputs.darwin.follows = "";
     };
     nixos-installer.url = "git+https://codeberg.org/BerriJ/nixos-installer.git";
+    # The Sextant agent, for the opt-in dawo.sextant block: a laptop can be
+    # connected to a Sextant console later and taken over in place. A fleet
+    # repository that consumes the core points this at its own Sextant
+    # (dawo.inputs.sextant.follows = "sextant"), so one agent module exists.
+    sextant = {
+      # Sextant main on Codeberg: adoption (design 0022) is merged there but
+      # not yet in a release tag. Move to ?ref=refs/tags/<release> once one
+      # contains it; the lock pins the exact revision either way.
+      url = "git+https://codeberg.org/DAWO/DAWO-Sextant?ref=main";
+      # Follows Core's nixpkgs: Core only uses the agent (Rust), which builds
+      # against it, so the laptop gets no second nixpkgs. Sextant's console
+      # and installer need their own Go patch on Sextant's nixpkgs; Core
+      # never builds those.
+      inputs.nixpkgs.follows = "nixpkgs";
+      inputs.disko.follows = "disko";
+    };
   };
   outputs = inputs: inputs.flake-parts.lib.mkFlake { inherit inputs; } (inputs.import-tree ./modules);
 }

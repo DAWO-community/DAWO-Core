@@ -77,6 +77,23 @@ Breaking:
 - feat(services): `dawo.tailscale`, an opt-in Tailscale client joined to the
   organisation's tailnet (usually Headscale). The coordination server must be
   named, and upstream logging to Tailscale Inc is off
+- feat(services): `dawo.identity`, opt-in directory login through SSSD (LDAPS),
+  with optional Kerberos single sign-on: a ticket at login, and Firefox and
+  Chromium sign in to the identity provider with it (SPNEGO). Directory users
+  can be made device administrators (`adminUsers`, through local wheel) and be
+  listed on the login screen. With a realm, a host keytab (`keytabFile`) is
+  required, so SSSD checks that a ticket comes from the KDC. Without
+  `allowGroups` every account in the search base can log in. Overlays that
+  declare their own `dawo.identity` option must drop it. See
+  `modules/services/services.md`.
+- feat(services): `dawo.sextant`, an opt-in Sextant agent. A laptop installed
+  with DAWO-Core can later be connected to a Sextant console with a join code
+  and is taken over in place, keeping its disk (Sextant design 0022). Enable
+  the option, rebuild, open "Connect to Sextant" in the application menu or run
+  `sudo dawo-sextant-join <url> <code>`, then restart (`--resume` retries a
+  switch that failed). Off by default; adds the `sextant` flake input.
+  Fleets that consume the core should set `inputs.dawo.inputs.sextant.follows = "sextant"`,
+  and should not enable `dawo.sextant` in their own hosts.
 
 ## 0.2.0
 

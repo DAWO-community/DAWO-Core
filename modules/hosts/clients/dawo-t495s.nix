@@ -35,6 +35,14 @@
       ];
       networking.hostName = "dawo-t495s";
 
+      # What this host was installed with, for the opt-in Sextant agent
+      # (dawo.sextant): a console that takes the laptop over checks its
+      # fleet configuration against these.
+      dawo.sextant.options = {
+        hardware = "hardware-lenovo-t495s";
+        layout = "disko-single-nvme-luks";
+      };
+
       # Desktop choice (exactly one; see desktop-select). Flip to gnome.enable to
       # test GNOME on the same host: rebuild swaps the desktop.
       dawo.desktop.plasma.enable = true;
