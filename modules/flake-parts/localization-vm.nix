@@ -3,7 +3,7 @@
   # dawo.localization on a running system. Whether a user can switch the
   # desktop to another language comes down to whether glibc has the locale
   # on the device; an option that evaluates says nothing about that. So this
-  # boots the default (Dutch, every language offered) and a trimmed English
+  # boots the default (Dutch, every language offered) and a pinned English
   # desktop with Dutch formats, and asks glibc and the files on disk.
   # Needs KVM.
   perSystem = _: {
@@ -23,8 +23,8 @@
             options = {
               systemLanguage = "en_gb";
               regionalFormats = "nl";
-              offer = [ ];
-              # A deployment that pins the zone.
+              # A deployment that pins the language and the zone.
+              userLanguage = false;
               userTimeZone = false;
             };
           };
@@ -88,7 +88,7 @@
             assert english.succeed("readlink -f /etc/localtime").strip().endswith("Europe/Amsterdam")
             english.fail("timedatectl set-timezone Europe/Brussels")
 
-        with subtest("a trimmed offer generates only what it names"):
+        with subtest("with userLanguage off only the system language and formats exist"):
             assert weekday(english, "en_GB.UTF-8") == "Thursday"
             assert weekday(english, "nl_NL.UTF-8") == "donderdag"
             # glibc falls back to C for a locale that was not generated.
