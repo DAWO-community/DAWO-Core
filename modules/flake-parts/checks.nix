@@ -115,6 +115,7 @@
       }) register;
 
       # What belongs to one desktop and not the other.
+      ffExt = cfg: cfg.config.programs.firefox.policies.ExtensionSettings or { };
       perDesktop = [
         {
           n = "gnome: no Epiphany, which reads none of the browser policies";
@@ -125,6 +126,14 @@
           ok =
             (hosts.gnome.config.xdg.mime.defaultApplications."x-scheme-handler/https" or null)
             == "firefox.desktop";
+        }
+        {
+          n = "gnome: no Plasma Integration add-on";
+          ok = !(ffExt hosts.gnome ? "plasma-browser-integration@kde.org");
+        }
+        {
+          n = "plasma: Plasma Integration add-on";
+          ok = ffExt hosts.plasma ? "plasma-browser-integration@kde.org";
         }
       ];
 
