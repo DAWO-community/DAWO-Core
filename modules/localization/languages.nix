@@ -114,7 +114,36 @@
           type = lib.types.str;
           default = "Europe/Amsterdam";
           example = "Europe/Brussels";
-          description = "IANA time zone. The hardware clock stays on UTC.";
+          description = ''
+            IANA time zone. The hardware clock stays on UTC.
+
+            With `userTimeZone` on (the default) this is only the zone a
+            device starts in; with it off, the zone is fixed to this value.
+          '';
+        };
+
+        options.userTimeZone = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = ''
+            Let the user change the time zone, by hand or automatically (GNOME's
+            "Automatic Time Zone", which needs location services on; on Plasma
+            through `automaticTimeZone`). A laptop crosses time zones; a pinned
+            zone made /etc/localtime read-only and the setting fail.
+
+            Off: the zone is fixed to `timeZone` and only a rebuild changes it.
+          '';
+        };
+
+        options.automaticTimeZone = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = ''
+            Follow the location (geoclue) with automatic-timezoned. For Plasma,
+            which has no automatic time zone of its own; GNOME has one in
+            Settings. Uses a location service on the network, so off by
+            default. Only with `userTimeZone`.
+          '';
         };
 
         options.offer = lib.mkOption {
@@ -147,9 +176,78 @@
       };
 
       config = lib.mkIf cfg.enable {
+        assertions = [
+          {
+            assertion = cfg.options.automaticTimeZone -> cfg.options.userTimeZone;
+            message = "dawo.localization.options.automaticTimeZone needs userTimeZone: a fixed zone cannot follow the location.";
+          }
+        ];
+
         time = {
-          timeZone = cfg.options.timeZone;
+          # null: timedated owns /etc/localtime, so the user can change it.
+          timeZone = if cfg.options.userTimeZone then null else cfg.options.timeZone;
           hardwareClockInLocalTime = false;
+        };
+
+        # With userTimeZone, timeZone is the zone a device starts in: set once,
+        # then left to the user. A marker, not /etc/localtime: with
+        # time.timeZone = null NixOS already links it to UTC.
+        systemd.services.dawo-initial-time-zone = lib.mkIf cfg.options.userTimeZone {
+          description = "Set the initial time zone once";
+          wantedBy = [ "multi-user.target" ];
+          unitConfig.ConditionPathExists = "!/var/lib/dawo-localization/initial-time-zone";
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            StateDirectory = "dawo-localization";
+            ExecStart = [
+              "${pkgs.systemd}/bin/timedatectl set-timezone ${cfg.options.timeZone}"
+              "${pkgs.coreutils}/bin/touch /var/lib/dawo-localization/initial-time-zone"
+            ];
+          };
+        };
+
+        # A local, active user may change the time zone without an
+        # administrator; the system clock itself stays administrator-only.
+        security.polkit.extraConfig = lib.mkIf cfg.options.userTimeZone ''
+          polkit.addRule(function (action, subject) {
+            if (action.id == "org.freedesktop.timedate1.set-timezone"
+                && subject.local && subject.active) {
+              return polkit.Result.YES;
+            }
+          });
+        '';
+
+        services.automatic-timezoned.enable = cfg.options.automaticTimeZone;
+        # geoclue may not be ready at boot (no network yet); try again.
+        systemd.services.automatic-timezoned.serviceConfig = lib.mkIf cfg.options.automaticTimeZone {
+          Restart = "on-failure";
+          RestartSec = 30;
+        };
+
+        # GNOME stores the language a user picks in Settings in AccountsService
+        # and GDM passes it on, but GNOME 50 starts the session through the
+        # systemd user manager, whose LANG comes from pam_env (the system
+        # language) and wins over an environment generator. This user unit
+        # runs before the graphical session and gives the manager the user's
+        # own choice. Plasma reads its own plasma-localerc and needs nothing,
+        # so the unit is only there with GNOME.
+        systemd.user.services.dawo-user-language = lib.mkIf (config.dawo.desktop.gnome.enable or false) {
+          description = "Use the language the user chose in Settings";
+          wantedBy = [ "graphical-session-pre.target" ];
+          before = [ "graphical-session-pre.target" ];
+          serviceConfig = {
+            Type = "oneshot";
+            ExecStart = pkgs.writeShellScript "dawo-user-language" ''
+              lang=$(${pkgs.systemd}/bin/busctl --system get-property org.freedesktop.Accounts \
+                "/org/freedesktop/Accounts/User$(${pkgs.coreutils}/bin/id -u)" \
+                org.freedesktop.Accounts.User Language 2>/dev/null \
+                | ${pkgs.gnused}/bin/sed -n 's/^s "\(.\+\)"$/\1/p')
+              if [ -n "$lang" ]; then
+                ${pkgs.systemd}/bin/systemctl --user set-environment LANG="$lang"
+              fi
+            '';
+          };
         };
 
         i18n = {
