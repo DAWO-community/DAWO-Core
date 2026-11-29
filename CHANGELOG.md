@@ -2,18 +2,12 @@
 
 ## Unreleased
 
-- fix(hardening): the lockout now applies the policy in
-  /etc/security/faillock.conf. pam_faillock looked for its config in the Nix
-  store, so devices locked after three failures instead of
-  `dawo.pam.lockout.attempts` #178 #179
-- fix(hardening): the lockout places its rules relative to the stack it joins.
-  With SSSD on, evaluation no longer fails on a shared order, and a good login
-  clears a directory user's failure count again #178 #179
-- fix(hardening): the lockout no longer counts a good SDDM or GDM login as a
-  failure. Overlays that list `sddm` or `gdm-password` in
-  `dawo.pam.lockout.services` should drop them #178 #179
-- fix(hardening): the lockout also covers polkit and the Plasma screen locker,
-  which ask for a password without going through login #178 #179
+## 0.3.0 - tested on hardware
+
+Tested on an HP EliteBook 835 G8 on 2026-11-29, on KDE Plasma and on GNOME,
+against FreeIPA with a YubiKey. What works on which desktop:
+`docs/desktop-choice.md`.
+
 Breaking:
 
 - fix(deploy): deploy-rs verifies host keys. A deploy to a device whose key
@@ -22,78 +16,71 @@ Breaking:
   <host>`), compare its fingerprint with `ssh-keygen -lf
   /etc/ssh/ssh_host_ed25519_key.pub` read off the device itself, and only
   then append it to `known_hosts` (docs/deploy.md) #103 #125
-
-Other changes:
-
-- fix(deploy): magic rollback is on. A device that cannot be reached after
-  activation rolls back by itself #103 #125
-- fix(users): the deploy account has a shell again. Since 0.1.1 it had
-  nologin, so deploy-rs could not reach a device unless an overlay set a
-  shell #125
-Breaking:
-
 - fix(disko): the install-time LUKS passphrase moves from `/tmp/secret.key`
   to `/run/dawo-luks.key` (option `dawo.disk.luks.passwordFile`). Imaging
   scripts must write it there, for nixos-anywhere with
   `--disk-encryption-keys /run/dawo-luks.key <file>`. The offline stick
   follows the option by itself #112 #148
-Breaking:
-
 - fix(boot): TPM2 unlock without Secure Boot is refused at build time. Turn on
   `dawo.secureboot.enable`, or set
   `dawo.diskUnlock.tpm2.allowWithoutSecureBoot` on a bench machine #111 #147
-Breaking:
-
 - fix(plasma): KDE Connect is off by default; set
   `dawo.desktop.plasma.kdeconnect.enable` to get it back. Its BlueZ policy no
   longer lets the users group own `org.bluez` #105 #127
-Breaking:
-
 - feat(flatpak): Flatpak no longer updates its applications by itself. A
   deployment that declares Flatpak applications in `services.flatpak.packages`
   sets `dawo.flatpak.autoUpdate`, or they stay at their installed version.
-  Flatpaks users install themselves were never updated by this and are not
-  affected. `dawo.flatpak.enable` turns the block off #116 #144
-Breaking:
-
+  `dawo.flatpak.enable` turns the block off #116 #144
 - feat(hardening): flashing firmware asks for an administrator (rule
   `polkit-firmware-needs-admin`). Mounting removable media stays with the
-  active local user, as a recorded decision #115 #146
-- fix(hardening): auditd runs with real rules. audit 4.2.1 loads what
-  4.1.2-unstable rejected, so `dawo.audit.enable` stops being a warning and
-  records account changes, commands run as root by a user, and kernel module
-  loads, with retention set to five files of 8 MiB. Selected at the hardened
-  level as `audit-privileged-actions`; forwarding is not decided yet #109 #165
-Breaking:
+  active local user #115 #146
+- feat(localization): `dawo.localization` replaces `localization-nl_nl` and
+  `localization-en_nl`; import `localization-languages`. The defaults
+  reproduce the Dutch behaviour; the legacy `nl_NL/ISO-8859-1` locale is no
+  longer generated. `time.timeZone` is now null: the user sets the zone
+  (`userTimeZone = false` pins it as before) #56 #131
 
-- feat(localization): `dawo.localization` replaces the two hard-wired locale
-  modules. The system language and the regional formats are separate options,
-  the ten most spoken languages in Europe plus Dutch are generated on the
-  device so a user can switch the desktop language without a rebuild, and each
-  offered language gets its spell checker. Consumers importing
-  `localization-nl_nl` or `localization-en_nl` switch to
-  `localization-languages`; the defaults reproduce the old Dutch behaviour. The
-  legacy `nl_NL/ISO-8859-1` locale is no longer generated #56 #131
-- feat(services): `dawo.tailscale`, an opt-in Tailscale client joined to the
-  organisation's tailnet (usually Headscale). The coordination server must be
-  named, and upstream logging to Tailscale Inc is off
-- feat(services): `dawo.identity`, opt-in directory login through SSSD (LDAPS),
-  with optional Kerberos single sign-on: a ticket at login, and Firefox and
-  Chromium sign in to the identity provider with it (SPNEGO). Directory users
-  can be made device administrators (`adminUsers`, through local wheel) and be
-  listed on the login screen. With a realm, a host keytab (`keytabFile`) is
-  required, so SSSD checks that a ticket comes from the KDC. Without
-  `allowGroups` every account in the search base can log in. Overlays that
-  declare their own `dawo.identity` option must drop it. See
-  `modules/services/services.md`.
-- feat(services): `dawo.sextant`, an opt-in Sextant agent. A laptop installed
-  with DAWO-Core can later be connected to a Sextant console with a join code
-  and is taken over in place, keeping its disk (Sextant design 0022). Enable
-  the option, rebuild, open "Connect to Sextant" in the application menu or run
-  `sudo dawo-sextant-join <url> <code>`, then restart (`--resume` retries a
-  switch that failed). Off by default; adds the `sextant` flake input.
-  Fleets that consume the core should set `inputs.dawo.inputs.sextant.follows = "sextant"`,
-  and should not enable `dawo.sextant` in their own hosts.
+Security:
+
+- fix(hardening): the lockout applies the policy in
+  /etc/security/faillock.conf. pam_faillock looked for it in the Nix store,
+  so devices locked after three failures whatever
+  `dawo.pam.lockout.attempts` said #178 #179
+- fix(hardening): the lockout covers polkit and the Plasma screen locker, no
+  longer counts a good SDDM or GDM login as a failure, places its rules
+  relative to the stack (SSSD), and su's own faillock no longer bypasses it.
+  Overlays that list `sddm` or `gdm-password` in `dawo.pam.lockout.services`
+  should drop them #178 #179
+- fix(deploy): magic rollback is on; a device that cannot be reached after
+  activation rolls back by itself #103 #125
+- fix(hardening): auditd runs with real rules (`audit-privileged-actions` at
+  the hardened level): account changes, commands run as root by a user,
+  kernel module loads #109 #165
+
+New:
+
+- feat(services): `dawo.identity`, opt-in directory login through SSSD, with
+  Kerberos SSO in the browser, smart-card (YubiKey PIV) login with the PIN on
+  both desktops, and FreeIPA support (FAST, PKINIT). Recipe:
+  `docs/freeipa.md` #201 #202
+- feat(localization): users change the desktop language and the time zone in
+  Settings, by hand or automatically; on GNOME the chosen language now applies.
+  Both are on by default; `userLanguage = false` or `userTimeZone = false` pins
+  them #56 #131
+- feat(services): `dawo.tailscale`, an opt-in Tailscale client for a named
+  coordination server (usually Headscale), upstream logging off #205 #206
+- feat(services): `dawo.sextant`, an opt-in Sextant agent: join a Core laptop
+  to a Sextant console with a code and have it taken over in place. Adds the
+  `sextant` flake input; fleets should set
+  `inputs.dawo.inputs.sextant.follows = "sextant"` #203 #204
+
+Other changes:
+
+- fix(users): the deploy account has a shell again (nologin since 0.1.1) #125
+- fix(disko): the offline installer's umask no longer leaks into the
+  installed system (`/nix` was 0700, black screen after LUKS) #148
+- docs: choosing a desktop, FreeIPA recipe, two ways to provision, FIDO2 disk
+  unlock, comparison with RHEL image mode, pitfalls, roadmap #207 #208
 
 ## 0.2.0
 
