@@ -13,6 +13,8 @@
         dutch = {
           imports = [ config.flake.modules.nixos.localization-languages ];
           dawo.localization.enable = true;
+          # As on every desktop; the time zone rule is a polkit rule.
+          security.polkit.enable = true;
         };
         english = {
           imports = [ config.flake.modules.nixos.localization-languages ];
@@ -22,6 +24,8 @@
               systemLanguage = "en_gb";
               regionalFormats = "nl";
               offer = [ ];
+              # A deployment that pins the zone.
+              userTimeZone = false;
             };
           };
         };
@@ -34,6 +38,8 @@
         # 3 September 2026 was a Thursday.
         def weekday(machine, locale):
             return machine.succeed(f"LANG={locale} LC_ALL= LC_TIME= date -u -d 2026-09-03 +%A").strip()
+
+        dutch.wait_until_succeeds("test -e /var/lib/dawo-localization/initial-time-zone")
 
         with subtest("the default is Dutch, with Dutch formats and Amsterdam time"):
             conf = dutch.succeed("cat /etc/locale.conf")
@@ -70,6 +76,17 @@
             assert "LANG=en_GB.UTF-8" in conf, conf
             assert "LC_TIME=nl_NL.UTF-8" in conf, conf
             assert "LC_PAPER=nl_NL.UTF-8" in conf, conf
+
+        with subtest("the time zone can be changed on the device (userTimeZone)"):
+            # Pinned, /etc/localtime was a read-only store link and GNOME's
+            # setting failed (found on hardware, 2026-11-29).
+            dutch.succeed("timedatectl set-timezone Europe/Brussels")
+            assert dutch.succeed("readlink -f /etc/localtime").strip().endswith("Europe/Brussels")
+            dutch.succeed("grep -q org.freedesktop.timedate1.set-timezone /etc/polkit-1/rules.d/*.rules")
+
+        with subtest("a pinned time zone stays pinned"):
+            assert english.succeed("readlink -f /etc/localtime").strip().endswith("Europe/Amsterdam")
+            english.fail("timedatectl set-timezone Europe/Brussels")
 
         with subtest("a trimmed offer generates only what it names"):
             assert weekday(english, "en_GB.UTF-8") == "Thursday"
