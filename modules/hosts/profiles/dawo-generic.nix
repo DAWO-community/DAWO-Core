@@ -29,6 +29,7 @@
         # on-device enroll - removes the boot passphrase prompt, see
         # docs/secureboot-tpm.md). Secure Boot itself is the boot-loader block.
         boot-tpm2-unlock
+        boot-fido2-unlock
 
         # Hardening (mandatory-core tier; opt-in blocks enabled per workplace)
         profiles-dawo-core

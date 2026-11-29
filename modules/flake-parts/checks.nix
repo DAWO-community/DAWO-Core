@@ -252,6 +252,15 @@
             n = "${name}: TPM2 unlock on a bench machine that says so is allowed";
             ok = !tpm2Refused false { dawo.diskUnlock.tpm2.allowWithoutSecureBoot = true; };
           }
+          {
+            n = "${name}: FIDO2 unlock asks for the key in stage 1";
+            ok =
+              let
+                c = (cfg.extendModules { modules = [ { dawo.diskUnlock.fido2.enable = true; } ]; }).config;
+              in
+              c.boot.initrd.systemd.fido2.enable
+              && lib.elem "fido2-device=auto" c.boot.initrd.luks.devices.crypted-main.crypttabExtraOpts;
+          }
         ];
 
       # What belongs to one desktop and not the other.
