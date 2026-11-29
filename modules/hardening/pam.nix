@@ -170,6 +170,12 @@
 
           security.pam.services = lib.genAttrs cfg.lockout.services (svc: {
             rules = lockoutRules svc;
+            # nixpkgs turns logFailures on for su (programs/shadow.nix). It
+            # adds a bare `auth required pam_faillock.so` without conf=, which
+            # reads the defaults in the store (deny = 3) instead of the policy
+            # above, so su locked after three failures again. The lockout
+            # rules already count failures; this one only did harm.
+            logFailures = lib.mkForce false;
           });
 
           environment.systemPackages = [ pkgs.linux-pam ]; # faillock(8), to see and clear a lock

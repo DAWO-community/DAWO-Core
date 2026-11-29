@@ -189,6 +189,16 @@ in
               with subtest(f"{user}: a wrong password at sddm is counted once"):
                   assert not auth("sddm", user, "wrong")
                   assert fails(user) == 1, fails(user)
+              for svc in ["login", "kde", "polkit-1", "su"]:
+                  with subtest(f"{user}: {svc} is still open after three failures"):
+                      # The policy says five. A rule without conf= falls back
+                      # to the store default of three (su's logFailures did
+                      # exactly that on hardware, 2026-11-29).
+                      reset(user)
+                      for _ in range(3):
+                          assert not auth(svc, user, "wrong")
+                      assert auth(svc, user, good)
+                      reset(user)
               for svc in ["kde", "polkit-1", "su"]:
                   with subtest(f"{user}: {svc} locks after five failures, also for the right password"):
                       reset(user)
