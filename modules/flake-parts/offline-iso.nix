@@ -205,9 +205,8 @@ let
                 # used as-is, so scripted installs can pre-create it instead of
                 # answering prompts.
                 if [ -s ${keyArg} ]; then
-                  echo "Using the existing "${keyArg}"."
+                  echo "Using the existing key file:" ${keyArg}
                 else
-                  umask 077
                   while true; do
                     read -r -s -p "LUKS passphrase (install-time unlock key): " pw1
                     echo >&2
@@ -221,7 +220,16 @@ let
                       echo "Passphrases differ; try again." >&2
                     fi
                   done
-                  printf '%s' "$pw1" > ${keyArg}
+                  # umask 077 for the key file only, in a subshell: left set,
+                  # it also applied to the disko script below, which created
+                  # the btrfs subvolumes 0700. /nix was then closed to every
+                  # user but root, and dbus, networkd and the display
+                  # manager's greeter could not start (black screen after
+                  # the LUKS prompt, found on an HP EliteBook 835 G8).
+                  (
+                    umask 077
+                    printf '%s' "$pw1" > ${keyArg}
+                  )
                   unset pw1 pw2
                 fi
                 echo
@@ -255,7 +263,10 @@ let
                 done
                 echo
 
-                # Partition/format/mount, verbatim from the baked script:
+                # Partition/format/mount, verbatim from the baked script. The
+                # standard umask, whatever the caller's: disko creates the
+                # subvolume roots (/, /nix, /home) with it.
+                umask 022
                 ${diskoScript}
 
                 sync
