@@ -14,12 +14,44 @@
     {
       config,
       lib,
+      pkgs,
       ...
     }:
     let
       id = config.dawo.identity;
       kb = id.kerberos;
       krbOn = kb.realm != "";
+      # What the login screen waits for: the KDC with a realm, else the LDAP
+      # server (host and port from ldapUri, 636 by default).
+      ldapHostPort = lib.removePrefix "ldaps://" (
+        lib.head (lib.splitString "/" (lib.removePrefix "ldaps://" id.ldapUri + "/"))
+      );
+      ldapParts = lib.splitString ":" ldapHostPort;
+      kdcParts = lib.splitString ":" kb.kdc;
+      providerHost = if krbOn then lib.head kdcParts else lib.head ldapParts;
+      providerPort =
+        if krbOn then
+          (if lib.length kdcParts > 1 then lib.toInt (lib.elemAt kdcParts 1) else 88)
+        else if lib.length ldapParts > 1 then
+          lib.toInt (lib.elemAt ldapParts 1)
+        else
+          636;
+      plasma = config.services.desktopManager.plasma6.enable or false;
+      gnome =
+        config.services.desktopManager.gnome.enable or config.services.xserver.desktopManager.gnome.enable
+          or false;
+      chromiumPolicy = {
+        AuthServerAllowlist = lib.concatStringsSep "," kb.spnegoHosts;
+        # As krb5's dns_canonicalize_hostname = false, for Chromium.
+        DisableAuthNegotiateCnameLookup = true;
+      }
+      // lib.optionalAttrs (id.tlsCaCertFile != null) { CACertificates = [ caDer ]; };
+      # The CA as base64 DER, for Chromium's CACertificates policy.
+      caDer = lib.concatStrings (
+        lib.filter (l: l != "" && !(lib.hasPrefix "-----" l)) (
+          lib.splitString "\n" (builtins.readFile id.tlsCaCertFile)
+        )
+      );
     in
     {
       # SSSD's account check must be able to say no. nixpkgs puts pam_sss in
@@ -205,6 +237,38 @@
               login screen, the screen locker and sudo.
             '';
           };
+
+          hostPrincipal = lib.mkOption {
+            type = lib.types.str;
+            default = "host/${config.networking.fqdnOrHostName}";
+            defaultText = lib.literalExpression ''"host/''${config.networking.fqdnOrHostName}"'';
+            example = "host/laptop-1.example.org";
+            description = ''
+              The principal in keytabFile. SSSD arms FAST with it: FreeIPA
+              offers pre-authentication only inside a FAST tunnel for a user
+              who also has a passkey or PKINIT, so without it their logins fail
+              ("No pkinit_anchors supplied").
+            '';
+          };
+        };
+
+        smartcard.enable = lib.mkEnableOption ''
+          login with the certificate on a smart card or YubiKey (PIV), with a
+          Kerberos ticket through PKINIT. The PIN goes in the password field;
+          without a card the password still works. On GNOME, GDM recognises
+          the user from the card. Needs tlsCaCertFile: the directory CA that
+          issued the users' certificates'';
+
+        waitForProvider = lib.mkOption {
+          type = lib.types.bool;
+          default = true;
+          description = ''
+            Hold the login screen until the directory (the KDC with a realm,
+            otherwise the LDAP server) answers, for at most 20 seconds. The
+            first login after boot otherwise came before wifi and the VPN were
+            up: SSSD logged in from its cache and there was no Kerberos ticket.
+            Offline the login screen opens after the 20 seconds anyway.
+          '';
         };
       };
 
@@ -268,6 +332,10 @@
                   # changes networks; retry quickly instead.
                   offline_timeout = 15;
                   offline_timeout_max = 120;
+                  # Go offline sooner when the directory is out of reach, so a
+                  # locked laptop offers cached login without a long wait.
+                  ldap_network_timeout = 3;
+                  ldap_opt_timeout = 3;
                 }
                 // lib.optionalAttrs (id.allowGroups != [ ]) {
                   access_provider = "simple";
@@ -290,6 +358,36 @@
             security.pam.services = {
               login.makeHomeDir = true;
               systemd-user.makeHomeDir = true;
+              su.makeHomeDir = true;
+              sshd.makeHomeDir = true;
+              # Directory users do not log in over SSH (no passwords there, no
+              # keys from the directory), and strict access in sshd's account
+              # phase refused the local deploy account once SSSD was online.
+              sshd.sssdStrictAccess = lib.mkForce false;
+            };
+
+            systemd.services.dawo-wait-for-identity-provider = lib.mkIf id.waitForProvider {
+              description = "Wait (at most 20 s) until the directory is reachable";
+              wantedBy = [ "display-manager.service" ];
+              before = [ "display-manager.service" ];
+              after = [ "network.target" ];
+              path = [
+                pkgs.bash
+                pkgs.coreutils
+              ];
+              serviceConfig = {
+                Type = "oneshot";
+                TimeoutStartSec = 30;
+                ExecStart = pkgs.writeShellScript "dawo-wait-for-identity-provider" ''
+                  for _ in $(seq 1 20); do
+                    if timeout 1 bash -c '</dev/tcp/${providerHost}/${toString providerPort}' 2>/dev/null; then
+                      echo "directory reachable"; exit 0
+                    fi
+                    sleep 1
+                  done
+                  echo "directory not reachable after 20 s; login screen opens for cached login"
+                '';
+              };
             };
 
           }
@@ -327,10 +425,25 @@
                 dns_lookup_kdc = false;
                 dns_lookup_realm = false;
                 rdns = false;
+                # Service tickets for the name the client was given, not the
+                # canonical name of a shared address (kc and ipa on one IP:
+                # HTTP/kc became HTTP/ipa and SPNEGO failed).
+                dns_canonicalize_hostname = false;
+                # The IPA web UI's S4U2Proxy needs a forwardable ticket.
+                forwardable = true;
                 default_ccache_name = "FILE:/tmp/krb5cc_%{uid}";
               };
-              settings.realms.${kb.realm}.kdc = [ kb.kdc ];
+              settings.realms.${kb.realm} = {
+                kdc = [ kb.kdc ];
+              }
+              // lib.optionalAttrs (id.tlsCaCertFile != null) {
+                pkinit_anchors = "FILE:/etc/dawo/ldap-ca.pem";
+                pkinit_pool = "FILE:/etc/dawo/ldap-ca.pem";
+              };
             };
+
+            # nixpkgs' default ssh client has no GSSAPI: it ignored the ticket.
+            programs.ssh.package = pkgs.opensshWithKerberos;
 
             # SSSD does the Kerberos login (pam_sss). NixOS would add pam_krb5
             # as well with krb5 on: a second password check.
@@ -347,13 +460,125 @@
               # something that only claims to be the KDC is refused.
               krb5_validate = true;
               krb5_keytab = kb.keytabFile;
+              # FAST, armoured with the host keytab.
+              krb5_use_fast = "demand";
+              krb5_fast_principal = kb.hostPrincipal;
+              krb5_auth_timeout = 3;
             };
 
-            programs.firefox.policies.Authentication = {
-              SPNEGO = kb.spnegoHosts;
-              Locked = true;
+            programs.firefox.policies = {
+              Authentication = {
+                SPNEGO = kb.spnegoHosts;
+                Locked = true;
+              };
+            }
+            // lib.optionalAttrs (id.tlsCaCertFile != null) {
+              Certificates.Install = [ "/etc/dawo/ldap-ca.pem" ];
             };
-            programs.chromium.extraOpts.AuthServerAllowlist = lib.concatStringsSep "," kb.spnegoHosts;
+            programs.chromium.extraOpts = chromiumPolicy;
+            # Brave reads the same policies from its own directory. A Flatpak
+            # browser sees none of this (private /tmp, no /etc): SSO needs a
+            # native one.
+            environment.etc."brave/policies/managed/dawo-identity.json".text = builtins.toJSON chromiumPolicy;
+          })
+
+          (lib.mkIf id.smartcard.enable {
+            assertions = [
+              {
+                assertion = id.tlsCaCertFile != null;
+                message = "dawo.identity.smartcard needs tlsCaCertFile: the CA that issued the users' certificates.";
+              }
+            ];
+
+            services.pcscd.enable = true;
+            # The card's PKCS#11 module, for p11_child (through p11-kit) and
+            # for Firefox.
+            environment.etc."pkcs11/modules/opensc.module".text = ''
+              module: ${pkgs.opensc}/lib/opensc-pkcs11.so
+            '';
+            environment.etc."sssd/pki/sssd_auth_ca_db.pem".source = id.tlsCaCertFile;
+
+            services.sssd.settings = {
+              # Global, not [pam]: offline the CA's OCSP responder is out of
+              # reach and the card was refused ("do_ocsp failed").
+              sssd.certificate_verification = "soft_ocsp";
+              pam = {
+                pam_cert_auth = true;
+                # SSSD allows smart cards only for a fixed list of services;
+                # SDDM and the Plasma locker are not on it.
+                pam_p11_allowed_services = "+sddm, +kde";
+              };
+              "domain/${id.domain}" = {
+                # The ldap provider offers only passwords unless told.
+                local_auth_policy = "enable:smartcard";
+                ldap_user_certificate = "userCertificate;binary";
+              };
+            };
+
+            # pam_sss with try_cert_auth before pam_unix, so the card's PIN is
+            # asked for (pam_unix first would ask a password and hand it on).
+            # Without a card it returns and the password still works; local
+            # users are unknown to SSSD and pass.
+            security.pam.services = lib.mkMerge [
+              (lib.genAttrs
+                (
+                  [
+                    "login"
+                    "su"
+                    "sudo"
+                    "polkit-1"
+                  ]
+                  ++ lib.optional plasma "kde"
+                  ++ lib.optional gnome "gdm-password"
+                )
+                (_: {
+                  rules.auth.sss_cert = {
+                    control = "sufficient";
+                    modulePath = "${pkgs.sssd}/lib/security/pam_sss.so";
+                    args = [ "try_cert_auth" ];
+                    order = 11600;
+                  };
+                })
+              )
+              (lib.mkIf gnome {
+                # GDM's smart card login: the user comes from the certificate.
+                gdm-smartcard = {
+                  unixAuth = false;
+                  makeHomeDir = true;
+                  # pam_systemd: without it gnome-session has no user manager.
+                  startSession = true;
+                  setLoginUid = true;
+                  rules.auth.sss_sc = {
+                    control = "sufficient";
+                    modulePath = "${pkgs.sssd}/lib/security/pam_sss.so";
+                    args = [
+                      "allow_missing_name"
+                      "require_cert_auth"
+                    ];
+                    order = 11600;
+                  };
+                };
+              })
+            ];
+
+            # gnome-settings-daemon watches for cards through this NSS database.
+            environment.etc."pki/nssdb" = lib.mkIf gnome {
+              source = pkgs.runCommand "dawo-nssdb" { nativeBuildInputs = [ pkgs.nss.tools ]; } ''
+                mkdir -p $out
+                certutil -N --empty-password -d sql:$out
+                modutil -force -dbdir sql:$out -add p11-kit-proxy -libfile ${pkgs.p11-kit}/lib/p11-kit-proxy.so
+              '';
+            };
+
+            programs.firefox.policies = {
+              SecurityDevices.Add."Smart card (OpenSC)" = "${pkgs.opensc}/lib/opensc-pkcs11.so";
+              # IPA asks for the client certificate after the TLS 1.3
+              # handshake; Firefox refuses that unless allowed.
+              Preferences."security.tls.enable_post_handshake_auth" = {
+                Value = true;
+                Status = "locked";
+              };
+            };
           })
         ]
       );
