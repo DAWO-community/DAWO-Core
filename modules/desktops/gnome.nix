@@ -3,7 +3,12 @@
   # Gated behind dawo.desktop.gnome.enable so importing the block does not force
   # GNOME on every host. desktop-select asserts exactly one desktop is enabled.
   flake.modules.nixos.desktop-gnome =
-    { config, lib, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     let
       cfg = config.dawo.desktop.gnome;
     in
@@ -13,6 +18,17 @@
       config = lib.mkIf cfg.enable {
         services.displayManager.gdm.enable = true;
         services.desktopManager.gnome.enable = true;
+
+        # No Epiphany (GNOME Web): it reads none of the browser policies the
+        # core sets, so no SPNEGO and no single sign-on, no CA from the
+        # directory and no managed extensions. Firefox opens web links instead.
+        # Captive portals keep working: GNOME Shell has its own helper.
+        environment.gnome.excludePackages = [ pkgs.epiphany ];
+        xdg.mime.defaultApplications = lib.mkIf config.programs.firefox.enable {
+          "text/html" = "firefox.desktop";
+          "x-scheme-handler/http" = "firefox.desktop";
+          "x-scheme-handler/https" = "firefox.desktop";
+        };
 
         # Sensible GNOME defaults (plain dconf/gsettings, not locked, so a user
         # can still change them; no extensions, no gnome-tweaks needed). GNOME
