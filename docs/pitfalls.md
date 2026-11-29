@@ -161,3 +161,51 @@ the runner resolves a bare name:
 **How to recognise the general case.** A workflow step that fails only at the
 point where it talks to the forge, with an error naming GitHub Enterprise. The
 action assumed a server it is not running against.
+
+## deploy-rs says "confirmed" after the device rolled back
+
+A generation that cut off its own ssh (sshd only on port 2222) was deployed
+to a laptop. The laptop did what it should: no confirmation arrived within
+the timeout, so it rolled back and port 22 came back. The deploy-rs client
+on the operator's side then printed "Deployment confirmed" anyway: its
+canary confirmation reached the device after the rollback.
+
+**What to do.** After a deploy that touches the network, ssh or
+NetworkManager, check the generation on the device
+(`readlink /run/current-system`) rather than trusting the client's last
+line. Over wifi, deploy with `--boot` and restart: a NetworkManager
+restart during activation drops the connection, and magic rollback then
+undoes a good generation.
+
+## A host profile for the wrong CPU boots to a black screen
+
+A laptop was installed with the host of a similar-looking model (an Intel
+ProBook profile, i915 only) while it was an AMD EliteBook. LUKS asked for
+the passphrase, then the screen stayed black: no amdgpu, no console, not
+even Ctrl+Alt+F2. The hostname said ProBook; the hardware did not.
+
+**What to do.** Check the model before choosing a host
+(`cat /sys/class/dmi/id/product_name`, or the sticker). For an unknown
+model, start from `dawo-generic-x86` (generic Intel and AMD) and add a
+profile later.
+
+## The installer's umask leaked into the installed system
+
+`dawo-install` set `umask 077` to write the key file and kept it for
+disko and `nixos-install`. The new system had `/nix` at 0700: after LUKS,
+nothing but root could read the store and the display manager never came
+up, another black screen. Fixed in #148 (umask only around the key
+file); worth knowing for any script that wraps an installer.
+
+## fwupd does not update on battery
+
+`fwupdmgr update` on a laptop on battery refuses quietly, so the expected
+administrator prompt never appears. Plug in the power, then update.
+
+## The first directory login needs the network for everyone
+
+A wifi connection saved in a user's keyring is not there before that user
+logs in, so the very first directory login, the one that needs the KDC,
+has no network. Save the connection for all users. Also: a radio turned
+off in a session stays off after a reboot, and SDDM has no control to
+turn it back on; GDM does.
