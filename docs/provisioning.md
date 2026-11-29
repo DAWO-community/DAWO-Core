@@ -1,40 +1,42 @@
-# Two ways to provision a laptop
+# Provisioning
 
-DAWO-Core installs in one of two ways. Both end in the same system; they
-differ in setup effort and in how well they scale.
+How a laptop gets DAWO-Core. Pick by whether you manage the laptops as a fleet.
 
-| | USB stick | Inspoelstraat (PXE) |
+| | With Sextant (fleet) | Without a console |
 |---|---|---|
-| Setup | build one ISO, write it to a stick | a station with its own switch, PXE, a binary cache |
-| Per laptop | boot the stick, run `sudo dawo-install`, type the disk passphrase | boot from the network; the station installs, many at once |
-| Network | none needed: the ISO carries the whole system | only the station needs the internet |
-| Good for | a few laptops, a laptop without a wired port, and setting up the inspoelstraat station itself | batches: a dozen laptops or more |
-| Runbook | below | [inspoelstraat runbook](INSPOEL-RUNBOOK.md) |
+| How | a join code from the console and Sextant's installation USB | the offline stick from this repository, `sudo dawo-install` |
+| After install | checks in, follows its group's ring, disk phrase escrowed in the console | follows your overlay with comin, or deploy-rs |
+| Batches | Sextant's imaging station | one stick per laptop |
+| Good for | more than a handful of laptops | a few laptops, a test, a lab |
 
-## USB stick
+## With Sextant
 
-The offline ISO contains the full closure of one host, so it installs
-without a network and without a binary cache.
+Make a code in the console (**Add a laptop**), download the installation USB
+from the same page, boot the laptop from it and give the code. One stick
+serves every laptop and holds no credential. See Sextant's handbook, *Add a
+laptop* and *The imaging station*.
+
+A laptop already installed with DAWO-Core joins later without a reinstall:
+`dawo.sextant.enable`, rebuild, then "Connect to Sextant" or
+`sudo dawo-sextant-join <url> <code>`.
+
+## Without a console: the offline stick
+
+The stick carries the full closure of one host, so it installs without a
+network and without a binary cache.
 
 ```sh
-# build the stick for a host listed in offlineTargets
-# (modules/flake-parts/offline-iso.nix; in an overlay: your own host)
+# a host listed in offlineTargets (modules/flake-parts/offline-iso.nix;
+# in an overlay: your own host)
 nix build .#installer-iso-<host>
-# write it to the stick (check the device name first; this wipes it)
+# check the device name first; this wipes the stick
 sudo dd if=result/iso/*.iso of=/dev/sdX bs=4M status=progress conv=fsync
 ```
 
-On the laptop: boot from the stick, run `sudo dawo-install`, choose the
-disk and give the disk passphrase. After the restart the laptop boots
-into the installed system.
+On the laptop: boot from the stick, run `sudo dawo-install`, choose the disk
+and give the disk passphrase. After the restart the laptop boots into the
+installed system. A laptop without a wired port (the EliteBook 835 G8 has
+none) installs the same way.
 
-A laptop without a wired port (the EliteBook 835 G8 has none) installs
-the same way; for later deployments over the network, a USB-C dongle or
-wifi is enough.
-
-## Inspoelstraat
-
-The station images laptops over PXE on its own switch, so the location's
-network (which often isolates clients) does not matter, and it serves the
-system from its local cache, so each laptop after the first is quick.
-The station itself is installed from a USB stick.
+The wiki has the checklist per laptop and what to tell users about recovery:
+https://codeberg.org/DAWO/DAWO-Core/wiki/Provisioning
