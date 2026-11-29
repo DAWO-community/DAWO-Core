@@ -18,6 +18,7 @@
 - [The three layers](./concepts/layers.md)
 - [How a device updates itself](./concepts/auto-update.md)
 - [Sovereignty and dependencies](./concepts/sovereignty.md)
+- [Compared with RHEL image mode](./concepts/compared-to-rhel.md)
 
 # Reference
 
