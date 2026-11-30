@@ -476,10 +476,11 @@
               Certificates.Install = [ "/etc/dawo/ldap-ca.pem" ];
             };
             programs.chromium.extraOpts = chromiumPolicy;
-            # Brave reads the same policies from its own directory. A Flatpak
-            # browser sees none of this (private /tmp, no /etc): SSO needs a
-            # native one.
+            # Brave and Vivaldi read the same policies from their own
+            # directories, not /etc/chromium. A Flatpak browser sees none of
+            # this (private /tmp, no /etc): SSO needs a native one.
             environment.etc."brave/policies/managed/dawo-identity.json".text = builtins.toJSON chromiumPolicy;
+            environment.etc."vivaldi/policies/managed/dawo-identity.json".text = builtins.toJSON chromiumPolicy;
           })
 
           (lib.mkIf id.smartcard.enable {

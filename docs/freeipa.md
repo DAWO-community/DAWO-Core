@@ -90,7 +90,7 @@ the right is what we saw.
 | `schema = rfc2307bis` | nobody is in any group; with `allowGroups`, nobody logs in |
 | `forwardable = true` | the IPA web UI refuses the ticket (it uses S4U2Proxy) |
 | `dns_canonicalize_hostname = false` | two services on one address get tickets for the wrong name; Keycloak SPNEGO fails |
-| Chromium/Brave: `DisableAuthNegotiateCnameLookup` | same, in Chromium-based browsers |
+| Chromium/Brave/Vivaldi: `DisableAuthNegotiateCnameLookup` | same, in Chromium-based browsers |
 | `opensshWithKerberos` | ssh ignores the ticket (nixpkgs' default ssh has no GSSAPI) |
 | `local_auth_policy = enable:smartcard` | SSSD's LDAP provider offers only the password |
 | `try_cert_auth` before `pam_unix` | the PIN is never asked for |

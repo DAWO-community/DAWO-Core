@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- fix(services): `dawo.identity` writes its browser policies for Vivaldi as
+  well (`/etc/vivaldi/policies`), so Kerberos SSO works there as in Brave #226
+
 ## 0.3.0 - tested on hardware
 
 Tested on an HP EliteBook 835 G8 on 2026-11-29, on KDE Plasma and on GNOME,
