@@ -30,10 +30,10 @@
 #     CLI (upstream's cli/offline-install.sh).
 #
 # What OUR front end is: dawo-install, the one-command installer. It asks
-# exactly ONE question — the fleet LUKS passphrase, written mode 600 to
-# /tmp/secret.key (the fleet layout disko-single-nvme-luks reads its
-# install-time key from there; upstream's script knows nothing about LUKS
-# keys) — checks every declared disk is present, then execs
+# exactly ONE question — the fleet LUKS passphrase, written mode 600 to the
+# host's dawo.disk.luks.passwordFile (/run/dawo-luks.key by default; the
+# layout disko-single-nvme-luks reads it from there; upstream's script knows
+# nothing about LUKS keys) — checks every declared disk is present, then execs
 # `offline-install --host <host>`. From there upstream drives the install
 # unattended except its own "Type YES" wipe confirmation: re-evaluate the baked
 # flake offline, run the baked diskoScript, nixos-install --system with the
@@ -52,7 +52,7 @@
 #   Install, one command:
 #     sudo dawo-install
 #   It asks exactly one question: the LUKS passphrase (install-time unlock
-#   key, NO trailing newline, written mode 600 to /tmp/secret.key; a
+#   key, NO trailing newline, written mode 600 to /run/dawo-luks.key; a
 #   pre-created non-empty file is used as-is, so scripted installs skip the
 #   prompt). Everything after is delegated to offline-install, whose only
 #   brake is its "Type YES to continue" wipe confirmation.
@@ -141,6 +141,10 @@ let
     hostName:
     let
       host = config.flake.nixosConfigurations.${hostName};
+      # Where the host's disko layout reads its install-time LUKS key
+      # (dawo.disk.luks.passwordFile, root-only tmpfs by default).
+      keyFile = lib.attrByPath [ "dawo" "disk" "luks" "passwordFile" ] "/run/dawo-luks.key" host.config;
+      keyArg = lib.escapeShellArg keyFile;
       diskLines = lib.concatStringsSep "\n" (
         lib.mapAttrsToList (name: d: "${name} ${d.device}") host.config.disko.devices.disk
       );
@@ -302,6 +306,22 @@ let
           # thing typed into this stick, so layout accuracy here is LUKS
           # accuracy.
           console.keyMap = "us";
+
+          # Console login hint: point at OUR front end, not upstream's
+          # partition-then-offline-install steps (dawo-install writes the
+          # LUKS key and delegates to offline-install --host itself).
+          # Upstream sets users.motd with mkForce (priority 50), so this
+          # needs a stronger override to win.
+          users.motd = lib.mkOverride 10 ''
+            DAWO offline installer for ${hostName}
+
+            To install, run:
+
+              sudo dawo-install
+
+            It asks for the LUKS passphrase, checks the disk(s), and then
+            hands over to offline-install; type YES there to wipe and install.
+          '';
         }
       ];
     };
