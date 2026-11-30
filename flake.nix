@@ -72,7 +72,6 @@
     agenix = {
       url = "github:ryantm/agenix";
       inputs.nixpkgs.follows = "nixpkgs";
-      inputs.darwin.follows = "";
     };
     # Offline install stick builder (modules/flake-parts/offline-iso.nix). We
     # consume its nix/lib.nix as source and assemble the ISO inside our own
