@@ -25,7 +25,7 @@ Plasma and one on GNOME, against FreeIPA with a YubiKey as the only login
 |---|---|---|
 | Smart-card login, ticket via PKINIT | yes | yes |
 | sudo and the lock screen with the PIN | yes | yes |
-| Browser SSO (Firefox, native Brave/Chromium) | yes | yes |
+| Browser SSO (Firefox, native Brave, Chromium or Vivaldi) | yes | yes |
 | Offline login with cached credentials | yes | yes (slower: it waits for the KDC and OCSP time-outs first) |
 | Users change language and time zone themselves | language yes (round 1); time zone not yet tested on hardware | yes |
 | Account lockout after failures (`dawo.pam.lockout`) | yes, also on the lock screen | yes |
