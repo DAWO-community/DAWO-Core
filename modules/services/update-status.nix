@@ -3,7 +3,7 @@
   # one-screen answer to "is this laptop still being updated, and when last?".
   #
   # comin already exposes its state over a gRPC socket (`comin status`), but
-  # that output is operator-shaped and English, and it says nothing when comin
+  # that output is operator-shaped, and it says nothing when comin
   # itself is dead or too old to have the subcommand. This wraps it: comin's
   # state when the socket answers, systemd plus the system profile when it does
   # not, so the script still tells the truth on a device where the update loop
@@ -24,7 +24,7 @@
       # remotes wholesale (Zaanstad does, to add a deploy key) and the script
       # must report what comin actually got.
       remoteRows = lib.concatMapStringsSep "\n" (
-        r: ''row "Volgt" "${r.url} (${r.branches.main.name})"''
+        r: ''row "$(t "Follows")" "${r.url} (${r.branches.main.name})"''
       ) config.services.comin.remotes;
 
       dawo-update-status = pkgs.writeShellApplication {
@@ -37,27 +37,88 @@
         text = ''
           socket=${config.services.comin.grpc.unix_socket_path}
 
+          # English, or Dutch when the user's language is Dutch (the desktop
+          # sets LANG per user). The English text is the key; a string
+          # without a translation stays English.
+          case "''${LC_ALL:-''${LC_MESSAGES:-''${LANG:-}}}" in
+            nl*) nl=1 ;;
+            *) nl="" ;;
+          esac
+          declare -A NL=(
+            ["in the future"]="in de toekomst"
+            ["just now"]="zojuist"
+            ["%s minutes ago"]="%s minuten geleden"
+            ["%s hours ago"]="%s uur geleden"
+            ["%s days ago"]="%s dagen geleden"
+            ["No access to the log. Try: sudo dawo-update-status --log"]="Geen toegang tot het logboek. Probeer: sudo dawo-update-status --log"
+            ["comin does not answer on %s"]="comin antwoordt niet op %s"
+            ["DAWO automatic updates on %s"]="DAWO automatische updates op %s"
+            ["Update service"]="Update-dienst"
+            ["active since %s (%s)"]="actief sinds %s (%s)"
+            ["NOT ACTIVE (%s)"]="NIET ACTIEF (%s)"
+            ["Follows"]="Volgt"
+            ["Last check"]="Laatste controle"
+            ["unknown (comin gives no status; see --log)"]="onbekend (comin geeft geen status; zie --log)"
+            ["Last update"]="Laatste update"
+            ["System since"]="Systeem sinds"
+            ["Running"]="Draait nu"
+            ["Restart needed"]="Herstart nodig"
+            ["yes, to use the new kernel"]="ja, om de nieuwe kernel te gebruiken"
+            ["no"]="nee"
+            ["Paused"]="Gepauzeerd"
+            ["yes, updates are on hold"]="ja, updates staan stil"
+            ["PROBLEM: the update service is not running. Tell your administrator."]="PROBLEEM: de update-dienst draait niet. Meld dit bij de beheerder."
+            ["PROBLEM fetching: %s"]="PROBLEEM bij het ophalen: %s"
+            ["PROBLEM deploying (%s): %s"]="PROBLEEM bij het uitrollen (%s): %s"
+            ["no message"]="geen melding"
+            ["The device still runs the previous, working version."]="Het toestel draait nog op de vorige, werkende versie."
+            ["NOTE: nothing fetched for more than two days. Network or access?"]="LET OP: meer dan twee dagen niets opgehaald. Netwerk of toegang?"
+            ["All is well."]="Alles in orde."
+            ["Details for support: dawo-update-status --log"]="Details voor support: dawo-update-status --log"
+          )
+          t() {
+            if [ -n "$nl" ] && [ -n "''${NL[$1]:-}" ]; then printf '%s' "''${NL[$1]}"; else printf '%s' "$1"; fi
+          }
+          # t with printf arguments: the translated text is the format.
+          tf() {
+            local f
+            f=$(t "$1")
+            shift
+            # shellcheck disable=SC2059
+            printf "$f" "$@"
+          }
+
           usage() {
-            cat <<'USAGE'
+            if [ -n "$nl" ]; then
+              cat <<'USAGE'
           dawo-update-status - staat van de automatische updates op dit toestel
 
             dawo-update-status          samenvatting
             dawo-update-status --log    laatste 50 regels van het update-logboek
             dawo-update-status --json   ruwe comin-status (voor support)
           USAGE
+            else
+              cat <<'USAGE'
+          dawo-update-status - state of the automatic updates on this device
+
+            dawo-update-status          summary
+            dawo-update-status --log    last 50 lines of the update log
+            dawo-update-status --json   raw comin state (for support)
+          USAGE
+            fi
           }
 
-          # "3 minuten geleden" from an epoch second, or a dash when unknown.
+          # "3 minutes ago" from an epoch second, or a dash when unknown.
           ago() {
             local then=''${1:-} now diff
             if [ -z "$then" ]; then printf -- '-'; return; fi
             now=$(date +%s)
             diff=$((now - then))
-            if [ "$diff" -lt 0 ]; then printf 'in de toekomst'
-            elif [ "$diff" -lt 90 ]; then printf 'zojuist'
-            elif [ "$diff" -lt 5400 ]; then printf '%s minuten geleden' "$((diff / 60))"
-            elif [ "$diff" -lt 172800 ]; then printf '%s uur geleden' "$((diff / 3600))"
-            else printf '%s dagen geleden' "$((diff / 86400))"
+            if [ "$diff" -lt 0 ]; then t "in the future"
+            elif [ "$diff" -lt 90 ]; then t "just now"
+            elif [ "$diff" -lt 5400 ]; then tf "%s minutes ago" "$((diff / 60))"
+            elif [ "$diff" -lt 172800 ]; then tf "%s hours ago" "$((diff / 3600))"
+            else tf "%s days ago" "$((diff / 86400))"
             fi
           }
 
@@ -81,7 +142,7 @@
             -h|--help) usage; exit 0 ;;
             --log)
               if ! journalctl -u comin -n 50 --no-pager 2>/dev/null; then
-                echo "Geen toegang tot het logboek. Probeer: sudo dawo-update-status --log" >&2
+                { t "No access to the log. Try: sudo dawo-update-status --log"; echo; } >&2
                 exit 1
               fi
               exit 0
@@ -91,7 +152,7 @@
                 comin status --json
                 exit 0
               fi
-              echo "comin antwoordt niet op $socket" >&2
+              { tf "comin does not answer on %s" "$socket"; echo; } >&2
               exit 1
               ;;
             "") ;;
@@ -154,50 +215,50 @@
             done
           fi
 
-          echo "DAWO automatische updates op $(uname -n)"
+          tf "DAWO automatic updates on %s" "$(uname -n)"; echo
           echo
           if [ "$active" = "active" ]; then
-            row "Update-dienst" "actief sinds $(stamp "$since") ($(ago "$since"))"
+            row "$(t "Update service")" "$(tf "active since %s (%s)" "$(stamp "$since")" "$(ago "$since")")"
           else
-            row "Update-dienst" "NIET ACTIEF ($active)"
+            row "$(t "Update service")" "$(tf "NOT ACTIVE (%s)" "$active")"
           fi
           ${remoteRows}
           if [ -n "$state" ]; then
-            row "Laatste controle" "$(stamp "$fetched") ($(ago "$fetched"))"
+            row "$(t "Last check")" "$(stamp "$fetched") ($(ago "$fetched"))"
           else
-            row "Laatste controle" "onbekend (comin geeft geen status; zie --log)"
+            row "$(t "Last check")" "$(t "unknown (comin gives no status; see --log)")"
           fi
           if [ -n "$deploy_ended" ] && [ "$deploy_status" = "done" ]; then
-            row "Laatste update" "$(stamp "$deploy_ended") ($(ago "$deploy_ended"))"
+            row "$(t "Last update")" "$(stamp "$deploy_ended") ($(ago "$deploy_ended"))"
           else
-            row "Systeem sinds" "$(stamp "$current_time") ($(ago "$current_time"))"
+            row "$(t "System since")" "$(stamp "$current_time") ($(ago "$current_time"))"
           fi
           if [ -n "$current" ]; then
-            row "Draait nu" "$current"
+            row "$(t "Running")" "$current"
           fi
           if [ "$reboot" = "true" ]; then
-            row "Herstart nodig" "ja, om de nieuwe kernel te gebruiken"
+            row "$(t "Restart needed")" "$(t "yes, to use the new kernel")"
           else
-            row "Herstart nodig" "nee"
+            row "$(t "Restart needed")" "$(t "no")"
           fi
           if [ "$suspended" = "true" ]; then
-            row "Gepauzeerd" "ja, updates staan stil"
+            row "$(t "Paused")" "$(t "yes, updates are on hold")"
           fi
 
           echo
           if [ "$active" != "active" ]; then
-            echo "  PROBLEEM: de update-dienst draait niet. Meld dit bij de beheerder."
+            echo "  $(t "PROBLEM: the update service is not running. Tell your administrator.")"
           elif [ -n "$fetch_err" ]; then
-            echo "  PROBLEEM bij het ophalen: $fetch_err"
+            echo "  $(tf "PROBLEM fetching: %s" "$fetch_err")"
           elif [ "$deploy_status" = "failed" ]; then
-            echo "  PROBLEEM bij het uitrollen ($(stamp "$deploy_ended")): ''${deploy_err:-geen melding}"
-            echo "  Het toestel draait nog op de vorige, werkende versie."
+            echo "  $(tf "PROBLEM deploying (%s): %s" "$(stamp "$deploy_ended")" "''${deploy_err:-$(t "no message")}")"
+            echo "  $(t "The device still runs the previous, working version.")"
           elif [ -n "$fetched" ] && [ "$(($(date +%s) - fetched))" -gt 172800 ]; then
-            echo "  LET OP: meer dan twee dagen niets opgehaald. Netwerk of toegang?"
+            echo "  $(t "NOTE: nothing fetched for more than two days. Network or access?")"
           else
-            echo "  Alles in orde."
+            echo "  $(t "All is well.")"
           fi
-          echo "  Details voor support: dawo-update-status --log"
+          echo "  $(t "Details for support: dawo-update-status --log")"
         '';
       };
     in
