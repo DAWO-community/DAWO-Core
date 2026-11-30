@@ -35,7 +35,7 @@
           systemd
         ];
         text = ''
-          socket=/var/lib/comin/grpc.sock
+          socket=${config.services.comin.grpc.unix_socket_path}
 
           usage() {
             cat <<'USAGE'
