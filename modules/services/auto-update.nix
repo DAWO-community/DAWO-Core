@@ -114,6 +114,19 @@
             answers first. A store path is fine here - host keys are public.
           '';
         };
+        options.socketGroup = lib.mkOption {
+          type = lib.types.str;
+          default = "wheel";
+          description = ''
+            Group that may use comin's gRPC socket. The socket has no
+            authentication: whoever can write to it can suspend updates, and
+            the suspend survives a reboot. comin's own default is "users",
+            which on a desktop means every account. Keep it to the
+            administrators. Members also get the desktop notifications and
+            the comin part of dawo-update-status; others see the systemd
+            fallback.
+          '';
+        };
       };
 
       config = lib.mkIf cfg.enable {
@@ -144,6 +157,10 @@
 
         services.comin = {
           enable = true;
+          grpc = {
+            unix_socket_group = cfg.options.socketGroup;
+            unix_socket_mode = "0770";
+          };
           remotes = [
             {
               name = "dawo-image";
