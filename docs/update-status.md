@@ -8,22 +8,25 @@ needs no sudo.
 
 ```
 $ dawo-update-status
-DAWO automatische updates op zaanstad-wilmar
+DAWO automatic updates on zaanstad-wilmar
 
-  Update-dienst      actief sinds 2026-08-28 09:14 (3 dagen geleden)
-  Volgt              ssh://git@codeberg.org/DAWO/DAWO-Zaanstad.git (release/0.1.2)
-  Laatste controle   2026-08-31 08:02 (12 minuten geleden)
-  Laatste update     2026-08-31 16:25 (2 uur geleden)
-  Draait nu          /nix/store/...-nixos-system-zaanstad-wilmar-25.11
-  Herstart nodig     nee
+  Update service     active since 2026-08-28 09:14 (3 days ago)
+  Follows            ssh://git@codeberg.org/DAWO/DAWO-Zaanstad.git (release/0.1.2)
+  Last check         2026-08-31 08:02 (12 minutes ago)
+  Last update        2026-08-31 16:25 (2 hours ago)
+  Running            /nix/store/...-nixos-system-zaanstad-wilmar-25.11
+  Restart needed     no
 
-  Alles in orde.
-  Details voor support: dawo-update-status --log
+  All is well.
+  Details for support: dawo-update-status --log
 ```
 
-The two lines that carry the diagnosis are **Laatste controle** (did the poll
-reach the repository) and **Laatste update** (did a rebuild actually land). A
-service that is active while "Laatste controle" is days old is the shape the
+The output follows the user's language: Dutch when `LC_ALL`, `LC_MESSAGES`
+or `LANG` is Dutch (`nl_*`), English otherwise.
+
+The two lines that carry the diagnosis are **Last check** (did the poll
+reach the repository) and **Last update** (did a rebuild actually land). A
+service that is active while "Last check" is days old is the shape the
 fleet had all of August: comin was running and its pull was being refused.
 
 - `--log` - the last 50 journal lines of the comin unit. Readable by root and
@@ -51,7 +54,7 @@ nixos-rebuild. Two consequences worth knowing:
   real previous deployments; `--rollback` would return the device to whatever
   manual generation the system profile last recorded.
 
-"Herstart nodig" compares the booted kernel, initrd and modules against the
+"Restart needed" compares the booted kernel, initrd and modules against the
 current system: a kernel update is only live after a reboot.
 
 ## Desktop notifications (opt-in)
