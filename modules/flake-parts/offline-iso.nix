@@ -112,7 +112,7 @@ let
   # The input is flake = false, so inputs.nix-offline-iso is the bare source
   # path; we never evaluate their flake outputs.
   shared = import "${inputs.nix-offline-iso}/nix/lib.nix" {
-    nixpkgs = inputs.nixpkgs;
+    inherit (inputs) nixpkgs;
     builderSource = inputs.nix-offline-iso;
   };
 
@@ -297,8 +297,8 @@ let
         # live store additionally carries the baked toplevel, diskoScript and
         # every flake input source.
         (shared.mkIsoModule {
-          cfgDir = cfgDir;
-          extraStoreContents = bake.extraStoreContents;
+          inherit cfgDir;
+          inherit (bake) extraStoreContents;
         })
 
         {
