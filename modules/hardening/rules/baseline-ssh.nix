@@ -21,7 +21,7 @@
         and it is the first thing an untargeted scan tries.
       '';
       config = _: { };
-      verify = ''sshd -T 2>/dev/null | grep -qx "permitrootlogin no"'';
+      verify = ''sshd -T 2>/dev/null | grep -qix "permitrootlogin no"'';
     };
 
     "ssh-key-only-auth" = {
@@ -39,8 +39,8 @@
       '';
       config = _: { };
       verify = ''
-        sshd -T 2>/dev/null | grep -qx "passwordauthentication no" \
-          && sshd -T 2>/dev/null | grep -qx "kbdinteractiveauthentication no"
+        sshd -T 2>/dev/null | grep -qix "passwordauthentication no" \
+          && sshd -T 2>/dev/null | grep -qix "kbdinteractiveauthentication no"
       '';
     };
 
@@ -59,9 +59,9 @@
       '';
       config = _: { };
       verify = ''
-        sshd -T 2>/dev/null | grep -q "^ciphers .*chacha20-poly1305@openssh.com" \
-          && sshd -T 2>/dev/null | grep -q "^kexalgorithms .*curve25519-sha256" \
-          && sshd -T 2>/dev/null | grep -q "^macs .*hmac-sha2-512-etm@openssh.com"
+        sshd -T 2>/dev/null | grep -qi "^ciphers .*chacha20-poly1305@openssh.com" \
+          && sshd -T 2>/dev/null | grep -qi "^kexalgorithms .*curve25519-sha256" \
+          && sshd -T 2>/dev/null | grep -qi "^macs .*hmac-sha2-512-etm@openssh.com"
       '';
     };
   };

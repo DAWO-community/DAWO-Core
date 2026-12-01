@@ -38,7 +38,7 @@ both. See ADR-0010 in `architecture.md`.
     config = { lib, pkgs }: {
       services.openssh.settings.PermitRootLogin = lib.mkForce "no";
     };
-    verify = ''sshd -T 2>/dev/null | grep -qx "permitrootlogin no"'';
+    verify = ''sshd -T 2>/dev/null | grep -qix "permitrootlogin no"'';
   };
 }
 ```
