@@ -101,10 +101,16 @@ in
 
       dawo-verify = pkgs.writeShellApplication {
         name = "dawo-verify";
+        # Everything the rules' verify lines call. The unit runs with this
+        # PATH only (timer, after activation); a shell hides a missing one.
         runtimeInputs = with pkgs; [
           coreutils
           gnugrep
           gnused
+          openssh # sshd -T
+          procps # sysctl
+          usbguard
+          util-linux # mount
         ];
         text = ''
           rc=0
