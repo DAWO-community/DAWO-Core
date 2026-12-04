@@ -13,7 +13,7 @@
         networkmanager = {
           enable = true;
           dhcp = "internal";
-          dns = "systemd-resolved";
+          dns = lib.mkDefault "systemd-resolved";
           wifi = {
             backend = "wpa_supplicant";
             macAddress = "preserve";
