@@ -76,7 +76,6 @@
         ];
 
         # systemd in stage-1 is required to talk to the TPM at unlock time.
-        boot.initrd.systemd.enable = true;
         # Try the TPM2 device for this volume; falls back to the passphrase if the
         # TPM has no enrollment or PCR 7 changed (Secure Boot off/modified).
         boot.initrd.luks.devices.${cfg.device}.crypttabExtraOpts = [ "tpm2-device=auto" ];

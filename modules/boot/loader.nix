@@ -37,7 +37,6 @@
       config = lib.mkMerge [
         {
           # Common to both loaders.
-          boot.initrd.systemd.enable = true;
           boot.loader.efi.canTouchEfiVariables = true;
           # Boot menu hidden; press a key during boot to reveal the generation list.
           boot.loader.timeout = lib.mkDefault 0;
