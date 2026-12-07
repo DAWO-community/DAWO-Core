@@ -1,9 +1,48 @@
 # Changelog
 
-## Unreleased
+## 0.3.1
 
+Fixes from the 0.3.0 hardware test, two opt-ins for YubiKey users, and every
+flake input now fetched from code.overheid.nl.
+
+Security:
+
+- fix(auto-update): comin's gRPC socket, which has no authentication, is
+  limited to `wheel` (mode 0770). Before, any account could suspend updates,
+  and the suspend survived a reboot while the device looked healthy. The group
+  is `dawo.autoUpdate.socketGroup`. `dawo-update-status` now reads the socket
+  comin actually uses #230 #231
+
+New:
+
+- feat(boot): `dawo.diskUnlock.fido2.enable` unlocks the disk with an enrolled
+  FIDO2 key (YubiKey) and its PIN at boot, without depending on Secure Boot.
+  Off by default; enrol each key with `systemd-cryptenroll`, the passphrase
+  stays as break-glass. Can be combined with TPM2 unlock #217 #228
+- feat(identity): `dawo.identity.smartcard.authenticator` installs the Yubico
+  Authenticator (from nixpkgs, not the Flatpak) so people can manage their own
+  key. Off by default, needs `smartcard.enable` #219 #227
+
+Other changes:
+
+- feat: all flake inputs are fetched from mirrors on code.overheid.nl, and
+  nixpkgs from channels.nixos.org, instead of GitHub and Codeberg. Flake
+  inputs updated 2026-12-07 #91 #257
+- fix(gnome): Epiphany is left out (it reads none of the browser policies, so
+  no SSO), and Firefox opens web links #211 #225
+- fix(firefox): the Plasma Integration add-on is installed on Plasma only,
+  not on GNOME #210 #225
 - fix(services): `dawo.identity` writes its browser policies for Vivaldi as
   well (`/etc/vivaldi/policies`), so Kerberos SSO works there as in Brave #226
+  #233
+- fix(hardening): `dawo-verify` has `sysctl`, `sshd`, `usbguard` and `mount`
+  on its PATH; kernel and SSH rules failed when run as the unit #240 #241
+- fix(update-status): `dawo-update-status` speaks English by default and Dutch
+  when `LC_ALL`, `LC_MESSAGES` or `LANG` starts with `nl` #222 #232
+- fix(networking): `networking.networkmanager.dns` is a default, so a host can
+  set its own (for example `"none"`) without `lib.mkForce` #248 #249
+- fix(boot): `boot.initrd.systemd.enable` is no longer set; it restated the
+  26.05 default and does not exist on 26.11. No change in behaviour #253 #254
 
 ## 0.3.0 - tested on hardware
 
