@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.4.0
+
+DAWO now builds on NixOS 26.11 (Zokor), and `dawo-verify` no longer reports
+the SSH rules as failing on hosts that pass them.
+
+New:
+
+- feat: nixpkgs follows the `nixos-26.11` channel instead of `nixos-26.05`.
+  Hosts get the 26.11 package set and module defaults on their next update
+
+Other changes:
+
+- fix(hardening): the SSH rules in `dawo-verify` match `sshd -T` output
+  case-insensitively. `sshd -T` prints keywords in camel case
+  (`PermitRootLogin no`), so the lowercase patterns reported FAIL on correctly
+  configured hosts, and `dawo_verify_ok` was 0 on every one of them #251
+- fix(boot): no longer set `boot.initrd.systemd.enable` (in `dawo-base` and
+  FIDO2 unlock) or `boot.initrd.verbose`, which warn on 26.11. systemd is the
+  only stage 1 there, so FIDO2 and TPM2 unlock work as before
+
 ## 0.3.1
 
 Fixes from the 0.3.0 hardware test, two opt-ins for YubiKey users, and every
