@@ -7,6 +7,14 @@
   #
   # Every check reads. None of them writes, restarts, or asks anything of the
   # network.
+  #
+  # The greps are case-insensitive on purpose: `sshd -T` prints each keyword in
+  # its canonical camel case ("PermitRootLogin no"), not in the lowercase form
+  # these checks were written against. Measured on OpenSSH 10.6p2:
+  #
+  #   sshd -T | grep -cx  "permitrootlogin no"   -> 0
+  #   sshd -T | grep -cx  "PermitRootLogin no"   -> 1
+  #   sshd -T | grep -cix "permitrootlogin no"   -> 1
   flake.dawo.rules = {
     "ssh-no-root-login" = {
       title = "SSH refuses a root login";
@@ -21,7 +29,10 @@
         and it is the first thing an untargeted scan tries.
       '';
       config = _: { };
-      verify = ''sshd -T 2>/dev/null | grep -qx "permitrootlogin no"'';
+      # grep -i: sshd -T prints the canonical spelling of each keyword, and
+      # that is camel case -- "PermitRootLogin no", not "permitrootlogin no".
+      # Measured with OpenSSH 10.6p2 (see the header of this file).
+      verify = ''sshd -T 2>/dev/null | grep -qix "permitrootlogin no"'';
     };
 
     "ssh-key-only-auth" = {
@@ -39,8 +50,8 @@
       '';
       config = _: { };
       verify = ''
-        sshd -T 2>/dev/null | grep -qx "passwordauthentication no" \
-          && sshd -T 2>/dev/null | grep -qx "kbdinteractiveauthentication no"
+        sshd -T 2>/dev/null | grep -qix "passwordauthentication no" \
+          && sshd -T 2>/dev/null | grep -qix "kbdinteractiveauthentication no"
       '';
     };
 
@@ -59,9 +70,9 @@
       '';
       config = _: { };
       verify = ''
-        sshd -T 2>/dev/null | grep -q "^ciphers .*chacha20-poly1305@openssh.com" \
-          && sshd -T 2>/dev/null | grep -q "^kexalgorithms .*curve25519-sha256" \
-          && sshd -T 2>/dev/null | grep -q "^macs .*hmac-sha2-512-etm@openssh.com"
+        sshd -T 2>/dev/null | grep -qi "^ciphers .*chacha20-poly1305@openssh.com" \
+          && sshd -T 2>/dev/null | grep -qi "^kexalgorithms .*curve25519-sha256" \
+          && sshd -T 2>/dev/null | grep -qi "^macs .*hmac-sha2-512-etm@openssh.com"
       '';
     };
   };
