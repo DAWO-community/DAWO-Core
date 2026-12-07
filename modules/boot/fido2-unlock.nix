@@ -35,9 +35,8 @@
       };
 
       config = lib.mkIf cfg.enable {
-        # systemd in stage-1 talks to the key; its fido2 support adds libfido2
-        # to the initrd.
-        boot.initrd.systemd.enable = true;
+        # systemd in stage-1 (the only stage 1 since 26.11) talks to the key;
+        # its fido2 support adds libfido2 to the initrd.
         boot.initrd.systemd.fido2.enable = true;
         # Ask for an enrolled FIDO2 key for this volume. With TPM2 unlock on as
         # well, both options are set and systemd-cryptsetup tries the tokens it
