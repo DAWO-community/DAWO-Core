@@ -3,7 +3,7 @@
     # NOTE (sovereignty roadmap): all inputs below should be fetched from either
     # channels.nixos.org for nixpkgs and code.overheid.nl for the rest.
     # We can mirror any remote repo on code.overheid.nl.
-    nixpkgs.url = "https://channels.nixos.org/nixos-26.05/nixexprs.tar.zst";
+    nixpkgs.url = "https://channels.nixos.org/nixos-26.11/nixexprs.tar.zst";
     nixpkgs-unstable.url = "https://channels.nixos.org/nixpkgs-unstable/nixexprs.tar.zst";
     nix-flatpak.url = "git+https://code.overheid.nl/DAWO/mirror-nix-flatpak";
     nix-maid.url = "git+https://code.overheid.nl/DAWO/mirror-nix-maid";
