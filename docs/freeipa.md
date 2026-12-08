@@ -96,9 +96,26 @@ the right is what we saw.
 | `try_cert_auth` before `pam_unix` | the PIN is never asked for |
 | `certificate_verification = soft_ocsp` | offline, the card is refused: the OCSP responder is out of reach |
 | GNOME: `gdm-smartcard` and `/etc/pki/nssdb` | GDM does not notice the card |
-| SDDM in `pam_p11_allowed_services` | the Plasma login screen does not use the card |
+| `pam_p11_allowed_services` with `+gdm-password`, `+gdm-smartcard`, `+sddm`, `+kde`, ... | sssd 2.13.2: "Smartcard authentication for service [gdm-password] not supported", the PIN goes to Kerberos as a password. Every entry needs a `+` or `-`; a plain name makes SSSD allow the card nowhere |
+| GNOME greeter: smart card the only mechanism (password, fingerprint and switchable auth off) | GNOME 51 asks for a user name before the card |
+| GNOME: no `pam_fprintd` in `gdm-smartcard` | the greeter asks "Username" before the PIN |
 | `waitForProvider` | the first login after boot comes before wifi and VPN, and has no ticket |
 | sshd not under SSSD's strict access | once SSSD is online, the local deploy account is locked out |
+
+## The login screen with a smart card
+
+With `smartcard.enable` on GNOME, the login screen is smart-card-only:
+insert the key, type the PIN, and GDM takes the user from the
+certificate. There is no user list and no password field there. This is
+deliberate: GNOME 51 (nixos-26.11) only takes the user from the card
+when the smart card is the one mechanism at the login screen.
+
+- The lock screen keeps the password.
+- Without the key, log in on a TTY (Ctrl+Alt+F2) with the directory
+  password, or as the local administrator.
+- Smart card *and* password at the login screen (the user picks one) is
+  not an option yet; it would need the user to choose their name first.
+- Plasma/SDDM is not re-measured on nixos-26.11 yet.
 
 ## Traps outside the laptop
 

@@ -254,10 +254,12 @@
 
         smartcard.enable = lib.mkEnableOption ''
           login with the certificate on a smart card or YubiKey (PIV), with a
-          Kerberos ticket through PKINIT. The PIN goes in the password field;
-          without a card the password still works. On GNOME, GDM recognises
-          the user from the card. Needs tlsCaCertFile: the directory CA that
-          issued the users' certificates'';
+          Kerberos ticket through PKINIT. On GNOME the login screen is
+          smart-card-only: key in, PIN, and GDM takes the user from the
+          certificate; there is no password field there (the lock screen and
+          a TTY login keep the password). On Plasma the PIN goes in the
+          password field. Needs tlsCaCertFile: the directory CA that issued
+          the users' certificates'';
 
         smartcard.authenticator = lib.mkEnableOption ''
           the Yubico Authenticator (from nixpkgs), with which users manage
@@ -520,9 +522,22 @@
               sssd.certificate_verification = "soft_ocsp";
               pam = {
                 pam_cert_auth = true;
-                # SSSD allows smart cards only for a fixed list of services;
-                # SDDM and the Plasma locker are not on it.
-                pam_p11_allowed_services = "+sddm, +kde";
+                # SSSD allows smart cards only for a list of services. Every
+                # entry must start with + or - (sssd 2.13.2 refuses plain
+                # names, and then allows the card nowhere). On 2.13.2 the
+                # GDM services are not covered by the default any more
+                # ("Smartcard authentication for service [gdm-password] not
+                # supported"), so they are named here too.
+                pam_p11_allowed_services = lib.concatMapStringsSep ", " (s: "+" + s) [
+                  "gdm-password"
+                  "gdm-smartcard"
+                  "gnome-screensaver"
+                  "login"
+                  "sudo"
+                  "polkit-1"
+                  "sddm"
+                  "kde"
+                ];
               };
               "domain/${id.domain}" = {
                 # The ldap provider offers only passwords unless told.
@@ -560,6 +575,9 @@
                 # GDM's smart card login: the user comes from the certificate.
                 gdm-smartcard = {
                   unixAuth = false;
+                  # pam_fprintd would sit before pam_sss and ask for a user
+                  # name (pam_get_user); the card says who it is.
+                  fprintAuth = false;
                   makeHomeDir = true;
                   # pam_systemd: without it gnome-session has no user manager.
                   startSession = true;
@@ -576,6 +594,37 @@
                 };
               })
             ];
+
+            # GDM greeter: the smart card is its only mechanism, so GNOME 51
+            # takes the user from the card (key in, PIN, logged in). GNOME 51
+            # skips the user name only when the smart card is the one
+            # mechanism (authServicesLegacy.js, _handleNeedsUsername), so
+            # password and fingerprint are off. nixos-26.11's gdm module sets
+            # enable-smartcard-authentication = false without pam_p11, and
+            # leaves enable-switchable-authentication at GDM 51's default
+            # true in the greeter: that loads the SSSD "switchable" service,
+            # whose PAM service (gdm-switchable-auth) NixOS does not ship and
+            # which always wants a user name. dconf takes a key from the
+            # first database that has it, hence mkBefore. The lock screen
+            # (user profile) keeps the password. Without the key: a TTY
+            # login, or the local administrator.
+            programs.dconf.profiles.gdm.databases = lib.mkIf gnome (
+              lib.mkBefore [
+                {
+                  settings."org/gnome/login-screen" = {
+                    enable-smartcard-authentication = true;
+                    enable-password-authentication = false;
+                    enable-fingerprint-authentication = false;
+                    enable-switchable-authentication = false;
+                  };
+                }
+              ]
+            );
+            programs.dconf.profiles.user.databases = lib.mkIf gnome (
+              lib.mkBefore [
+                { settings."org/gnome/login-screen".enable-smartcard-authentication = true; }
+              ]
+            );
 
             # gnome-settings-daemon watches for cards through this NSS database.
             environment.etc."pki/nssdb" = lib.mkIf gnome {
