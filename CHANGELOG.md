@@ -19,6 +19,17 @@ Other changes:
 - fix(boot): no longer set `boot.initrd.systemd.enable` (in `dawo-base` and
   FIDO2 unlock) or `boot.initrd.verbose`, which warn on 26.11. systemd is the
   only stage 1 there, so FIDO2 and TPM2 unlock work as before
+- fix(hardening): the `/tmp` tmpfs is mounted before `systemd-tmpfiles-setup`.
+  On 26.11 `tmp.mount` came later and hid `/tmp/.X11-unix`: GNOME Shell
+  aborted at login ("Wrong ownership for directory /tmp/.X11-unix") and
+  Plasma's X11 helpers crashed in a loop
+- fix(identity): smart card login works again on 26.11. GNOME's login screen
+  is smart-card-only: key in, PIN, and the user comes from the certificate
+  (GNOME 51 takes the user from the card only when it is the one mechanism).
+  The lock screen and a TTY keep the password. SSSD's
+  `pam_p11_allowed_services` names the GDM services, each with a `+`
+- fix(version): the release is read from a changelog heading with or without
+  a title, so 0.4.0 no longer reports itself as 0.3.0
 
 ## 0.3.1
 

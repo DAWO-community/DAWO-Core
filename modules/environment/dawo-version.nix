@@ -23,14 +23,14 @@
       # the changelog section is the step nobody skips, this one was.
       releaseVersion =
         let
-          headings = lib.filter (l: builtins.match "## [0-9]+\\.[0-9]+\\.[0-9]+ .*" l != null) (
+          headings = lib.filter (l: builtins.match "## [0-9]+\\.[0-9]+\\.[0-9]+( .*)?" l != null) (
             lib.splitString "\n" (builtins.readFile ../../CHANGELOG.md)
           );
         in
         if headings == [ ] then
-          throw "CHANGELOG.md has no release heading (## X.Y.Z - title)"
+          throw "CHANGELOG.md has no release heading (## X.Y.Z, optionally followed by a title)"
         else
-          builtins.head (builtins.match "## ([0-9]+\\.[0-9]+\\.[0-9]+) .*" (builtins.head headings));
+          builtins.head (builtins.match "## ([0-9]+\\.[0-9]+\\.[0-9]+)( .*)?" (builtins.head headings));
       # Provenance pin for offline installs: when the flake source carries a
       # .dawo-flake-rev file (the offline ISO's baked config does), read the rev
       # from there instead of inputs.self. A git flake has rev/dirtyRev at
