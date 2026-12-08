@@ -45,6 +45,20 @@
         security.sudo.execWheelOnly = lib.mkForce true;
 
         boot.tmp.useTmpfs = true;
+        # On nixos-26.11 the generated tmp.mount has no WantedBy and is only
+        # started by the first service that needs /tmp, after
+        # systemd-tmpfiles-setup has made /tmp/.X11-unix on the root file
+        # system. The tmpfs then hides it, Xwayland has no socket directory
+        # (GNOME Shell aborts on "Wrong ownership for directory
+        # /tmp/.X11-unix", Plasma's X11 helpers crash in a loop). Wanting it
+        # from local-fs.target is not enough: with systemd in the initrd that
+        # target is already reached before the switch-root. So tmpfiles waits
+        # for it.
+        systemd.targets.local-fs.wants = [ "tmp.mount" ];
+        systemd.services.systemd-tmpfiles-setup = {
+          wants = [ "tmp.mount" ];
+          after = [ "tmp.mount" ];
+        };
         fileSystems."/var/tmp" = {
           device = "/var/tmp";
           fsType = "none";
