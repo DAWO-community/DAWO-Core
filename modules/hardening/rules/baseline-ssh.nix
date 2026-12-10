@@ -6,7 +6,7 @@
   # does not change.
   #
   # Every check reads. None of them writes, restarts, or asks anything of the
-  # network. Without sshd there is no sshd_config, and nothing to refuse.
+  # network.
   #
   # The greps are case-insensitive on purpose: `sshd -T` prints each keyword in
   # its canonical camel case ("PermitRootLogin no"), not in the lowercase form
@@ -32,7 +32,7 @@
       # grep -i: sshd -T prints the canonical spelling of each keyword, and
       # that is camel case -- "PermitRootLogin no", not "permitrootlogin no".
       # Measured with OpenSSH 10.6p2 (see the header of this file).
-      verify = ''test ! -e /etc/ssh/sshd_config || sshd -T 2>/dev/null | grep -qix "permitrootlogin no"'';
+      verify = ''sshd -T 2>/dev/null | grep -qix "permitrootlogin no"'';
     };
 
     "ssh-key-only-auth" = {
@@ -50,10 +50,8 @@
       '';
       config = _: { };
       verify = ''
-        test ! -e /etc/ssh/sshd_config || {
-          sshd -T 2>/dev/null | grep -qix "passwordauthentication no" \
-            && sshd -T 2>/dev/null | grep -qix "kbdinteractiveauthentication no"
-        }
+        sshd -T 2>/dev/null | grep -qix "passwordauthentication no" \
+          && sshd -T 2>/dev/null | grep -qix "kbdinteractiveauthentication no"
       '';
     };
 
@@ -72,11 +70,9 @@
       '';
       config = _: { };
       verify = ''
-        test ! -e /etc/ssh/sshd_config || {
-          sshd -T 2>/dev/null | grep -qi "^ciphers .*chacha20-poly1305@openssh.com" \
-            && sshd -T 2>/dev/null | grep -qi "^kexalgorithms .*curve25519-sha256" \
-            && sshd -T 2>/dev/null | grep -qi "^macs .*hmac-sha2-512-etm@openssh.com"
-        }
+        sshd -T 2>/dev/null | grep -qi "^ciphers .*chacha20-poly1305@openssh.com" \
+          && sshd -T 2>/dev/null | grep -qi "^kexalgorithms .*curve25519-sha256" \
+          && sshd -T 2>/dev/null | grep -qi "^macs .*hmac-sha2-512-etm@openssh.com"
       '';
     };
   };

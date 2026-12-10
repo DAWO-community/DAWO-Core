@@ -38,9 +38,8 @@ of failing quietly.
 Blocks are grouped into two tier-aggregates a consumer imports:
 
 - `profiles-dawo-core` -- the mandatory baseline that is actually delivered:
-  ssh hardening, sysctl and chrony, plus the login policy (PAM). Forced on; a
-  consumer configures those blocks through their options but cannot drop one.
-  sshd itself is on by default and may be turned off. Wired into
+  ssh, sysctl and chrony, plus the login policy (PAM). Forced on; a consumer
+  configures those blocks through their options but cannot drop one. Wired into
   `profiles-dawo-generic`.
 - `profiles-dawo-hardened` -- opt-in blocks that cost the user something or are
   not ready: AppArmor, and the GNOME lockdown. Importing it only declares the
