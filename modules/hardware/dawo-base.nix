@@ -40,7 +40,12 @@
       # CAP_SYS_MODULE.
       systemd.services.dawo-uhid = lib.mkIf config.hardware.bluetooth.enable {
         description = "Load uhid for Bluetooth LE keyboards and mice";
-        wantedBy = [ "bluetooth.service" ];
+        # multi-user.target as well: a switch does not start a new unit that
+        # is only wanted by a service that is already running.
+        wantedBy = [
+          "bluetooth.service"
+          "multi-user.target"
+        ];
         before = [ "bluetooth.service" ];
         serviceConfig = {
           Type = "oneshot";
