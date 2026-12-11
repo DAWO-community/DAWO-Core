@@ -81,6 +81,10 @@
       known = lib.attrNames catalogue;
       localeOf = key: catalogue.${key}.locale;
       formats = localeOf cfg.options.regionalFormats;
+      customKeyboard = cfg.options.keyboardLayout != "us" || cfg.options.keyboardVariant != "";
+      xkbSource =
+        cfg.options.keyboardLayout
+        + lib.optionalString (cfg.options.keyboardVariant != "") "+${cfg.options.keyboardVariant}";
     in
     {
       options.dawo.localization = {
@@ -180,6 +184,38 @@
           '';
         };
 
+        options.keyboardLayout = lib.mkOption {
+          type = lib.types.str;
+          default = "us";
+          example = "us";
+          description = ''
+            XKB layout a device starts with, on the login screen and in the
+            session. A user can add or switch layouts in the desktop settings
+            afterwards, and that choice is kept.
+          '';
+        };
+
+        options.keyboardVariant = lib.mkOption {
+          type = lib.types.str;
+          default = "";
+          example = "intl";
+          description = ''
+            XKB variant of `keyboardLayout`. `"intl"` is US international with
+            dead keys, what most Dutch users know from Windows: `'` then `e`
+            gives é, `"` then `e` gives ë, `'` then a space gives `'`.
+            `"altgr-intl"` keeps `'` and `"` as plain keys and puts the
+            accents under AltGr.
+
+            Empty by default, so existing devices do not change. With dead
+            keys a password containing `'`, `"`, `` ` ``, `~` or `^` is typed
+            differently (the key, then a space), so turning this on for
+            devices already in use can lock out whoever has such a password.
+            The text console and the disk passphrase prompt keep the plain
+            layout for the same reason. A smart card PIN is digits and is not
+            affected.
+          '';
+        };
+
         options.spellCheckers = lib.mkOption {
           type = lib.types.bool;
           default = true;
@@ -267,6 +303,33 @@
                 '';
               };
             };
+
+        # The keyboard. xkb feeds localed, which the login screens follow
+        # (SDDM runs kwin with --locale1, GDM reads it). Plasma and GNOME keep
+        # their own per-user setting; these are its defaults, which a user's
+        # own choice overrides and keeps.
+        services.xserver.xkb = {
+          layout = lib.mkDefault cfg.options.keyboardLayout;
+          variant = lib.mkDefault cfg.options.keyboardVariant;
+        };
+        environment.etc."xdg/kxkbrc" = lib.mkIf customKeyboard {
+          text = ''
+            [Layout]
+            LayoutList=${cfg.options.keyboardLayout}
+            VariantList=${cfg.options.keyboardVariant}
+            Use=true
+          '';
+        };
+        programs.dconf.profiles.user.databases = lib.mkIf customKeyboard [
+          {
+            settings."org/gnome/desktop/input-sources".sources = [
+              (lib.gvariant.mkTuple [
+                "xkb"
+                xkbSource
+              ])
+            ];
+          }
+        ];
 
         i18n = {
           defaultLocale = localeOf cfg.options.systemLanguage;
