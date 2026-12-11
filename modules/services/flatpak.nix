@@ -41,6 +41,31 @@
             probably wants exactly that; one that ships none gains nothing.
           '';
         };
+
+        userInstalls = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = ''
+            Let users install Flatpak applications themselves, from Flathub,
+            in Discover or with `flatpak install --user`, without an
+            administrator.
+
+            They go into the user's own installation
+            (`~/.local/share/flatpak`). nix-flatpak manages only the system
+            installation, so these survive reboots and updates; the system
+            installation stays exactly what `services.flatpak.packages` says.
+            Every account gets a user-level Flathub remote, and the system
+            Flathub remote is dropped unless the deployment sets
+            `services.flatpak.remotes` itself, so Discover offers the user
+            installation only and never asks for an administrator. The
+            Wayland-only override is applied to the user installation too.
+
+            Off by default, for the reason `autoUpdate` is: what users install
+            this way is outside `flake.lock`, not reviewed, and does not roll
+            back with the generation. Flatpak updates it on its own schedule
+            through Discover.
+          '';
+        };
       };
 
       config = lib.mkIf cfg.enable {
@@ -66,6 +91,28 @@
           # Prefer packages from NixOS; this is for what has no other source.
           packages = [
           ];
+          # With user installs, the system installation offers nothing unless
+          # the deployment adds remotes itself (a plain definition replaces
+          # this default).
+          remotes = lib.mkIf cfg.userInstalls (lib.mkDefault [ ]);
+        };
+
+        # A Flathub remote and the Wayland-only override in each user's own
+        # installation, at every login, before the session starts. The remote
+        # comes from the repository file in this tree, so it needs no network.
+        systemd.user.services.dawo-flatpak-user = lib.mkIf cfg.userInstalls {
+          description = "Flathub and the Wayland-only override for user installs";
+          wantedBy = [ "default.target" ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+          };
+          path = [ config.services.flatpak.package ];
+          script = ''
+            set -eu
+            flatpak remote-add --user --if-not-exists flathub ${./flathub.flatpakrepo}
+            flatpak override --user --socket=wayland --nosocket=x11 --nosocket=fallback-x11
+          '';
         };
       };
     };
