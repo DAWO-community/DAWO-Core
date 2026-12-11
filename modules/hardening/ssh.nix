@@ -13,6 +13,16 @@
       baseline = config.dawo.sshBaseline;
     in
     {
+      # The option moved with the split into dawo.ssh and dawo.sshBaseline.
+      # Deployments and consoles still set the old name; without this it is
+      # silently ignored and MaxAuthTries falls back to the default.
+      imports = [
+        (lib.mkRenamedOptionModule
+          [ "dawo" "ssh" "options" "maxAuthTries" ]
+          [ "dawo" "sshBaseline" "options" "maxAuthTries" ]
+        )
+      ];
+
       options.dawo.ssh.enable = lib.mkEnableOption "sshd";
 
       options.dawo.sshBaseline = {
