@@ -24,6 +24,7 @@
     {
       config,
       lib,
+      pkgs,
       ...
     }:
     let
@@ -61,12 +62,49 @@
             module, which every reader of the repository knows.
 
             It applies at account creation only (`mutableUsers = true`), so
-            changing it later does not reach a device that already exists.
+            changing it later does not reach a device that already exists,
+            unless `enforcePassword` is on.
+          '';
+        };
+
+        enforcePassword = lib.mkOption {
+          type = lib.types.bool;
+          default = false;
+          description = ''
+            Set the bootstrap account's password to `initialHashedPassword` at
+            every activation, on accounts that already exist too.
+
+            With `mutableUsers = true` NixOS writes a declared password only
+            when it creates the account; `users.users.<name>.hashedPassword`
+            does not change an existing one either. A break-glass account whose
+            password lives in a vault should match the vault on every device,
+            including ones installed with another password and ones where
+            somebody ran `passwd`. Requires `initialHashedPassword`.
           '';
         };
       };
 
       config = lib.mkIf cfg.enable {
+        assertions = [
+          {
+            assertion = cfg.enforcePassword -> cfg.initialHashedPassword != "";
+            message = "dawo.bootstrapUser.enforcePassword needs dawo.bootstrapUser.initialHashedPassword: it would otherwise enforce the documented default.";
+          }
+        ];
+
+        # After the users are written (the "users" activation snippet), so the
+        # account exists. usermod only when the hash differs: no shadow write,
+        # and no lstchg change, on an activation that changes nothing.
+        system.activationScripts.dawoBootstrapPassword = lib.mkIf cfg.enforcePassword {
+          deps = [ "users" ];
+          text = ''
+            if [ "$(${pkgs.getent}/bin/getent shadow dawo | cut -d: -f2)" != ${lib.escapeShellArg cfg.initialHashedPassword} ]; then
+              ${pkgs.shadow}/bin/usermod -p ${lib.escapeShellArg cfg.initialHashedPassword} dawo
+              echo "dawo: password set to dawo.bootstrapUser.initialHashedPassword"
+            fi
+          '';
+        };
+
         warnings = lib.optional (cfg.initialHashedPassword == "" && !cfg.acknowledgeDefaultPassword) ''
           dawo.bootstrapUser is enabled with the password documented in this
           module, so this device has a local administrator anyone can log in
