@@ -54,6 +54,10 @@ nixos-rebuild. Two consequences worth knowing:
   real previous deployments; `--rollback` would return the device to whatever
   manual generation the system profile last recorded.
 
+Secure Boot is the exception. Lanzaboote makes boot entries from the system
+profile alone, so there `auto-update` points the system profile at comin's
+after each deployment, and both of the above go away.
+
 "Restart needed" compares the booted kernel, initrd and modules against the
 current system: a kernel update is only live after a reboot.
 

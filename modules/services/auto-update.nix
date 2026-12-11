@@ -11,10 +11,50 @@
     {
       config,
       lib,
+      pkgs,
       ...
     }:
     let
       cfg = config.dawo.autoUpdate;
+
+      # comin sets its own profile, system-profiles/comin, and lets
+      # switch-to-configuration install the boot entries. systemd-boot reads
+      # that profile; lanzaboote reads only /nix/var/nix/profiles/system-*-link.
+      # So with Secure Boot an update ran until the next reboot, which booted
+      # the last manual nixos-rebuild again, often the install itself, and a
+      # kernel update never booted at all.
+      #
+      # After a deployment, point the system profile at comin's and install
+      # the boot entries again. Only when comin set its profile after the
+      # system profile was last set: comin moves its profile on switch and
+      # boot, not on test (a testing branch, which a reboot is meant to undo),
+      # and a manual nixos-rebuild or deploy-rs since then is newer than
+      # comin's last deployment and keeps the boot menu.
+      #
+      # TODO: remove once lanzaboote reads system profiles itself
+      # (https://github.com/nix-community/lanzaboote/pull/673); after that
+      # this only duplicates each boot entry. Also
+      # https://github.com/nlewo/comin/issues/86.
+      syncBootEntries = pkgs.writeShellApplication {
+        name = "dawo-comin-boot-entry";
+        runtimeInputs = [
+          config.nix.package
+          pkgs.coreutils
+        ];
+        text = ''
+          comin=/nix/var/nix/profiles/system-profiles/comin
+          system=/nix/var/nix/profiles/system
+
+          [[ "$COMIN_STATUS" == "done" ]] || exit 0
+          # The links' own mtimes: each is replaced when its profile is set.
+          (($(stat -c %Y "$comin") > $(stat -c %Y "$system"))) || exit 0
+          new=$(readlink -f "$comin")
+          [[ "$new" != "$(readlink -f "$system")" ]] || exit 0
+
+          nix-env --profile "$system" --set "$new"
+          "$new/bin/switch-to-configuration" boot
+        '';
+      };
 
       # comin hands auth.username straight to go-git as the SSH user
       # (ssh.NewPublicKeysFromFile(username, key, "")), where it REPLACES the
@@ -157,6 +197,9 @@
 
         services.comin = {
           enable = true;
+          postDeploymentCommand = lib.mkIf (config.boot.lanzaboote.enable or false) (
+            lib.getExe syncBootEntries
+          );
           grpc = {
             unix_socket_group = cfg.options.socketGroup;
             unix_socket_mode = "0770";
