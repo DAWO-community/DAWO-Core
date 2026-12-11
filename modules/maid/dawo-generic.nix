@@ -342,6 +342,21 @@
             ];
           };
         };
+        # A switch that changes sssd's config restarts sssd, and for a moment
+        # a directory user cannot be resolved. maid-activation of a user who
+        # is logged in is restarted in that same switch; systemd-tmpfiles
+        # --user then fails with "Failed to resolve user", the unit fails,
+        # and switch-to-configuration exits 4. Wait for the user to resolve
+        # first. In preStart, so the wait is part of the same start job and
+        # does not show as a failure. A local user resolves at once.
+        systemd.user.services.maid-activation.preStart = ''
+          for _ in $(seq 60); do
+            ${pkgs.glibc.bin}/bin/getent passwd "$USER" >/dev/null && exit 0
+            sleep 1
+          done
+          echo "maid-activation: $USER did not resolve within 60s" >&2
+        '';
+
         maid.sharedModulesForAllUsers = true;
         maid.sharedModules = [
           {
