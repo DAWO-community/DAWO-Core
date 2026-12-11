@@ -50,6 +50,19 @@ _: {
                 # but one can hope for future options.
                 RememberLastSession = true;
                 RememberLastUser = true;
+              }
+              # With directory login, the login screen is for directory users.
+              # Only local accounts show up in SDDM's list (SSSD does not
+              # enumerate), so the break-glass `dawo` was the one account on
+              # offer and the default. Hide the declared local accounts: the
+              # list is then empty, Breeze shows the user name field with the
+              # last user filled in, and `dawo` still logs in by typing it.
+              # `dawo` is named even when it is no longer declared: with
+              # mutableUsers an account made at install time stays behind.
+              // lib.optionalAttrs (config.dawo.identity.enable or false) {
+                HideUsers = lib.concatStringsSep "," (
+                  lib.unique ([ "dawo" ] ++ lib.attrNames (lib.filterAttrs (_: u: u.isNormalUser) config.users.users))
+                );
               };
             };
           };
