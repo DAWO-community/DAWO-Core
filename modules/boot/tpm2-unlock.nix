@@ -8,8 +8,9 @@
   # the root volume, so an enrolled machine unlocks WITHOUT a typed passphrase -
   # the UX win for the pilot. This only enables the unlock PATH; the key must be
   # enrolled once on the device (systemd-cryptenroll, bound to PCR 7 = the Secure
-  # Boot state). The passphrase keyslot stays as break-glass. Best paired with
-  # dawo.secureboot.enable, since PCR 7 is only meaningful with Secure Boot on.
+  # Boot state, and PCR 15 at zero). The passphrase keyslot stays as break-glass.
+  # Best paired with dawo.secureboot.enable, since PCR 7 is only meaningful with
+  # Secure Boot on.
   #
   # On-device ceremony + recovery: see docs/secureboot-tpm.md. Enabling this flag
   # WITHOUT enrolling first is harmless (it just falls back to the passphrase).
@@ -30,9 +31,9 @@
     {
       options.dawo.diskUnlock.tpm2 = {
         enable = lib.mkEnableOption ''
-          TPM2 auto-unlock of the LUKS root (PCR 7); passphrase kept as
-          break-glass. Requires a one-time on-device systemd-cryptenroll first
-          (see docs/secureboot-tpm.md)'';
+          TPM2 auto-unlock of the LUKS root (PCR 7, and PCR 15 at zero);
+          passphrase kept as break-glass. Requires a one-time on-device
+          systemd-cryptenroll first (see docs/secureboot-tpm.md)'';
         allowWithoutSecureBoot = lib.mkOption {
           type = lib.types.bool;
           default = false;
@@ -60,6 +61,10 @@
         # readily as to the real system: the disk is encrypted on paper and
         # open in practice. The two belong together, and the build says so
         # rather than a comment hoping somebody read it.
+        #
+        # An unauthenticated shell in stage 1 runs before any volume is
+        # unlocked, with PCR 15 still at zero, so it could unseal the key the
+        # PCR 15 binding below keeps from everything else.
         assertions = [
           {
             assertion = config.dawo.secureboot.enable || cfg.allowWithoutSecureBoot;
@@ -73,12 +78,40 @@
               bench machine where that is the point.
             '';
           }
+          {
+            assertion = config.boot.initrd.systemd.emergencyAccess != true;
+            message = ''
+              dawo.diskUnlock.tpm2.enable is on with an unauthenticated
+              emergency shell in stage 1 (boot.initrd.systemd.emergencyAccess).
+              That shell runs before the root volume is measured into PCR 15,
+              so anybody at the console can unseal the disk key from it.
+
+              Set boot.initrd.systemd.emergencyAccess to false, or to a hashed
+              password.
+            '';
+          }
         ];
 
         # systemd in stage-1 is required to talk to the TPM at unlock time.
         # Try the TPM2 device for this volume; falls back to the passphrase if the
         # TPM has no enrollment or PCR 7 changed (Secure Boot off/modified).
-        boot.initrd.luks.devices.${cfg.device}.crypttabExtraOpts = [ "tpm2-device=auto" ];
+        #
+        # tpm2-measure-pcr=yes: after the volume is unlocked, by the TPM or by a
+        # passphrase, systemd-cryptsetup extends PCR 15 with a measurement of
+        # its volume key. The key is enrolled against PCR 15 at zero, so the
+        # TPM releases it only before any volume is unlocked. Without this, a
+        # root volume swapped in with a passphrase the attacker knows boots
+        # their own /init with PCR 7 unchanged, and it unseals the real key.
+        boot.initrd.luks.devices.${cfg.device}.crypttabExtraOpts = [
+          "tpm2-device=auto"
+          "tpm2-measure-pcr=yes"
+        ];
+
+        # systemd-cryptsetup skips that measurement unless the boot stub says
+        # it measured the kernel (lanzaboote's does) or the command line asks
+        # for it. The command line is part of the signed UKI, so asking makes
+        # the measurement independent of the stub.
+        boot.kernelParams = [ "systemd.tpm2_measured_os=1" ];
       };
     };
 }

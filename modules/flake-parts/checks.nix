@@ -238,6 +238,15 @@
               }
               extra
             ];
+          tpm2ShellRefused =
+            emergencyAccess:
+            refused "emergency shell in stage 1" [
+              {
+                dawo.diskUnlock.tpm2.enable = true;
+                dawo.secureboot.enable = lib.mkForce true;
+                boot.initrd.systemd.emergencyAccess = emergencyAccess;
+              }
+            ];
         in
         [
           {
@@ -251,6 +260,31 @@
           {
             n = "${name}: TPM2 unlock on a bench machine that says so is allowed";
             ok = !tpm2Refused false { dawo.diskUnlock.tpm2.allowWithoutSecureBoot = true; };
+          }
+          {
+            n = "${name}: TPM2 unlock measures the root volume into PCR 15";
+            ok =
+              let
+                c =
+                  (cfg.extendModules {
+                    modules = [
+                      {
+                        dawo.diskUnlock.tpm2.enable = true;
+                        dawo.secureboot.enable = lib.mkForce true;
+                      }
+                    ];
+                  }).config;
+              in
+              lib.elem "tpm2-measure-pcr=yes" c.boot.initrd.luks.devices.crypted-main.crypttabExtraOpts
+              && lib.elem "systemd.tpm2_measured_os=1" c.boot.kernelParams;
+          }
+          {
+            n = "${name}: TPM2 unlock with an open stage 1 shell is refused";
+            ok = tpm2ShellRefused true;
+          }
+          {
+            n = "${name}: TPM2 unlock with a stage 1 shell behind a password is allowed";
+            ok = !tpm2ShellRefused "$y$j9T$x$x";
           }
           {
             n = "${name}: FIDO2 unlock asks for the key in stage 1";

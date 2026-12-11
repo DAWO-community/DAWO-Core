@@ -10,7 +10,7 @@ Both ship in the image as opt-in blocks, OFF by default:
 
 This is a deliberate second step because a wrong enrolment can leave a machine
 unbootable. Do it ON the device, with recovery ready. Order matters: Secure Boot
-first (it defines PCR 7), then TPM2 enrol against PCR 7.
+first (it defines PCR 7), then TPM2 enrol against PCR 7 and PCR 15.
 
 ## Before you start (recovery)
 
@@ -67,13 +67,37 @@ PCR 7 measures nothing worth measuring, which is why the build refuses that
 combination unless a deployment sets
 `dawo.diskUnlock.tpm2.allowWithoutSecureBoot`.
 
-## 2. TPM2 auto-unlock (PCR 7 = Secure Boot state)
+## Why PCR 15 at zero
+
+PCR 7 checks that the boot chain is the signed one. It does not check that
+the volume the initrd unlocks is the real one. Someone with the laptop can
+image the disk, replace the LUKS partition with one of their own under the
+same label, with a passphrase they know and their own `/init`, and boot. The
+new volume has no TPM2 token, so the initrd asks for a passphrase; they type
+theirs, and their `/init` runs with PCR 7 unchanged and asks the TPM for the
+key to the real disk.
+
+The module stops that with `tpm2-measure-pcr=yes`: after the root volume is
+unlocked, by the TPM or by a passphrase, systemd-cryptsetup extends PCR 15
+with a measurement of its volume key. PCR 15 is zero at power-on and the root
+is the first volume measured into it, so a key enrolled against PCR 15 at zero
+is released only before any volume is unlocked. A swapped-in volume moves
+PCR 15 away from zero before its `/init` runs, and the running system cannot
+unseal the key either. The test `checks.tpm2-unlock-vm` boots both ways.
+
+This needs a stage 1 without an unauthenticated shell, since a shell there
+sees PCR 15 at zero; the build refuses `boot.initrd.systemd.emergencyAccess =
+true` with TPM2 unlock on.
+
+## 2. TPM2 auto-unlock (PCR 7 = Secure Boot state, PCR 15 at zero)
 
 ```bash
 # set dawo.diskUnlock.tpm2.enable = true; for this host, then:
 sudo nixos-rebuild switch --flake <ref>#<host>
-# enrol the LUKS key into the TPM, bound to PCR 7:
-sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 /dev/disk/by-partlabel/disk-main-luks
+# enrol the LUKS key into the TPM, bound to PCR 7 and to PCR 15 at zero:
+sudo systemd-cryptenroll --tpm2-device=auto \
+  --tpm2-pcrs=7+15:sha256=0000000000000000000000000000000000000000000000000000000000000000 \
+  /dev/disk/by-partlabel/disk-main-luks
 ```
 Reboot: the disk should unlock from the TPM, no passphrase prompt.
 
@@ -86,7 +110,12 @@ Reboot: the disk should unlock from the TPM, no passphrase prompt.
 ## If it goes wrong
 
 - TPM2 unlock failing falls back to the passphrase prompt automatically (e.g.
-  after a firmware update changes PCR 7) - just type it, then re-enrol.
+  after a firmware update changes PCR 7) - just type it, then re-enrol. This
+  enrols anew and wipes the old TPM2 slot:
+  `sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7+15:sha256=<64 zeros> --wipe-slot=tpm2 /dev/disk/by-partlabel/disk-main-luks`.
+- A device enrolled against PCR 7 alone keeps unlocking, without the PCR 15
+  protection, until it is re-enrolled with the same command (it asks for the
+  passphrase once).
 - Cannot boot at all: boot the recovery USB, `cryptsetup open` with the
   passphrase, fix the config, rebuild.
 - To undo TPM2: `sudo systemd-cryptenroll --wipe-slot=tpm2 /dev/...` and set
@@ -105,8 +134,10 @@ unsigned, locally-built closure ("lacks a signature by a trusted key"):
 nixos-rebuild switch --flake .#<host>-sb --target-host deploy@<ip> --use-remote-sudo --fast
 # 3. firmware in Setup Mode (see vendor note), then on the device:
 sudo sbctl enroll-keys --microsoft
-# 4. TPM2: enrol the LUKS key bound to PCR 7 (passphrase stays as slot 0):
-sudo systemd-cryptenroll --tpm2-device=auto --tpm2-pcrs=7 \
+# 4. TPM2: enrol the LUKS key bound to PCR 7 and PCR 15 at zero (passphrase
+#    stays as slot 0):
+sudo systemd-cryptenroll --tpm2-device=auto \
+  --tpm2-pcrs=7+15:sha256=0000000000000000000000000000000000000000000000000000000000000000 \
   --unlock-key-file=<(printf %s '<passphrase>') /dev/disk/by-partlabel/disk-main-luks
 # 5. reboot -> signed boot enforced + disk unlocks from the TPM, no passphrase.
 ```
