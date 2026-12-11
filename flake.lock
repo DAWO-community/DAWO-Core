@@ -66,11 +66,11 @@
         "utils": "utils"
       },
       "locked": {
-        "lastModified": 1796424812,
-        "narHash": "sha256-ea7wYJkqFgqdr4+mw1XCdykljxRPCiLioTpwLPr5jXg=",
+        "lastModified": 1796925338,
+        "narHash": "sha256-qXGanHYAkL9Jrm1B95Objemsn1XQRIwNNgLMizboyeM=",
         "ref": "refs/heads/master",
-        "rev": "34e1c5895f8bfd00e2dfb12548c0041407dce717",
-        "revCount": 425,
+        "rev": "56ceacc7431bf090cfdb7ac397b95bc0c5d47f9a",
+        "revCount": 430,
         "type": "git",
         "url": "https://code.overheid.nl/DAWO/mirror-deploy-rs"
       },
@@ -86,11 +86,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796026689,
-        "narHash": "sha256-D95UsazXHYGv3cCKoiKAdkWttY+IewbtrCy1IB/b7rQ=",
+        "lastModified": 1796912355,
+        "narHash": "sha256-wqU68YYaaIq4x24qBe3IrlnOwxrB5DPYrHY2gbDIcWs=",
         "ref": "refs/heads/master",
-        "rev": "b4b178f363e2e301a6137d734414b1c0182690aa",
-        "revCount": 1423,
+        "rev": "e1bafa5eb173b5449fd61e5cb39ec175418fb15e",
+        "revCount": 1427,
         "type": "git",
         "url": "https://code.overheid.nl/DAWO/mirror-disko"
       },
@@ -190,11 +190,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796619730,
-        "narHash": "sha256-oTnQZxyHhr3Gi29Qv6jkeM8pAI1H3qezzf3M7te2+pQ=",
+        "lastModified": 1796790674,
+        "narHash": "sha256-QaGnMLLsQ5OAAZmbvCPVN3gzJbgQKctlXnc/ObujPvY=",
         "ref": "refs/heads/master",
-        "rev": "b477e688fdb29844e805cc87dd2417875fbdb853",
-        "revCount": 7685,
+        "rev": "24e60be4c1e46ad242ef55631be1eabcb5f4065e",
+        "revCount": 7688,
         "type": "git",
         "url": "https://code.overheid.nl/DAWO/mirror-home-manager"
       },
@@ -294,11 +294,11 @@
     },
     "nix-maid": {
       "locked": {
-        "lastModified": 1795368880,
-        "narHash": "sha256-KwipEAmXRwCpFccoUXkE7bw4Rg3Fqlm0GpSVNLlvCTU=",
+        "lastModified": 1796816622,
+        "narHash": "sha256-/JG2KEp03T1QyFHIckCriMYpI5jCJL7XMqWj+jAzdNg=",
         "ref": "refs/heads/master",
-        "rev": "d104b7497d15a593c3b5d6200d392320d626892a",
-        "revCount": 139,
+        "rev": "c2fe209b8bee07195fd0fc5e4379aba0b4b0a055",
+        "revCount": 141,
         "type": "git",
         "url": "https://code.overheid.nl/DAWO/mirror-nix-maid"
       },
@@ -330,11 +330,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796585350,
-        "narHash": "sha256-Dk0+iKrFuEIWe8OwbFun2M5pZ5+ddsqcqAa0bO6/alk=",
+        "lastModified": 1796906369,
+        "narHash": "sha256-vEeIESsXzY8A7cbv5ZdZ47ManqEcfrxcX6qUUvoxqQU=",
         "ref": "refs/heads/master",
-        "rev": "14eac95b1e36fede3d2c7e4f4c659b2ceb5307c1",
-        "revCount": 2961,
+        "rev": "0837393fc236f9decb96b58db40e637cef852410",
+        "revCount": 2971,
         "type": "git",
         "url": "https://code.overheid.nl/DAWO/mirror-nixos-hardware"
       },
@@ -345,11 +345,11 @@
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1796288735,
-        "narHash": "sha256-kTFKIqEYYC5XSV9vsMic8DpG/0cu+c0KPrglSt/AA0E=",
-        "rev": "dd3cfcafd3168dacca0c76edcb40f60247041ade",
+        "lastModified": 1796759870,
+        "narHash": "sha256-mmnEk77AphSjhcMOY7CCmtB/PfQIg0iNzMWOxLbOgO0=",
+        "rev": "4d32be5ef474bfdd57d7074c70e61e1f029b62af",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixexprs.tar.zst"
+        "url": "https://releases.nixos.org/nixos/26.11/nixos-26.11.1731.4d32be5ef474/nixexprs.tar.zst"
       },
       "original": {
         "type": "tarball",
@@ -358,11 +358,11 @@
     },
     "nixpkgs-unstable": {
       "locked": {
-        "lastModified": 1796307004,
-        "narHash": "sha256-wy405DRaPEGhNwaBtRLZQCSsyqvfelMXIAlUyd0pJ8w=",
-        "rev": "9166c1c574e359658c018c4a8a852ded7e553a18",
+        "lastModified": 1796878850,
+        "narHash": "sha256-qDlAwzbyYrbYm/PIKYPlpLKOV+fi2da5fuK0QT/69SM=",
+        "rev": "aa994752b26810444f71141fd14eb427c0748824",
         "type": "tarball",
-        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1135301.9166c1c574e3/nixexprs.tar.zst"
+        "url": "https://releases.nixos.org/nixpkgs/nixpkgs-27.05pre1139721.aa994752b268/nixexprs.tar.zst"
       },
       "original": {
         "type": "tarball",
@@ -421,11 +421,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796642130,
-        "narHash": "sha256-xqmqQpn59SI0rEhMilFce3E66eqO1F4sJ2bLVlA5X0I=",
+        "lastModified": 1796920792,
+        "narHash": "sha256-wDDXfhfm9ncWX2BpKq/OIiEDOtO59VcBGVnmJNZJJMQ=",
         "ref": "refs/heads/master",
-        "rev": "d1fd66043cfadc7c1ab50a42772ca4db7a4aa2c0",
-        "revCount": 2389,
+        "rev": "33323a2a71411c41414a6cd8e761ec76e436a2cc",
+        "revCount": 2392,
         "type": "git",
         "url": "https://code.overheid.nl/DAWO/mirror-rust-overlay"
       },
@@ -444,11 +444,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796638931,
-        "narHash": "sha256-JBtcqAvv43dunQ+h7Uk0SfjBlZEaqH2m5nym6/xPWQQ=",
+        "lastModified": 1796997675,
+        "narHash": "sha256-pZBOTM9iey9B1/KijQAdy4pP5E2w8ObFynqOKLOFf4s=",
         "ref": "refs/heads/main",
-        "rev": "95395455712d56279d4a80ce85663070cba53bc5",
-        "revCount": 1105,
+        "rev": "da6d873825c8bbf0e93aba25a39403fa31ee765c",
+        "revCount": 1285,
         "type": "git",
         "url": "https://code.overheid.nl/DAWO/mirror-DAWO-Sextant"
       },
@@ -499,11 +499,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796276933,
-        "narHash": "sha256-E2C564piKu5af5zZVZh2xQjz/eH45Dj8o8xRGfzT5L0=",
+        "lastModified": 1796678579,
+        "narHash": "sha256-2Q/NnIZQfZPvRPTXRUA0+3CCPJ8MvgqtYmSM3Q+wz0s=",
         "ref": "refs/heads/main",
-        "rev": "6a8b297e5511e51b6da5b6c72de8ff85aba1dcaf",
-        "revCount": 699,
+        "rev": "a6b1779a5e91ce6f4533c1dba3317c5f2d71510a",
+        "revCount": 701,
         "type": "git",
         "url": "https://code.overheid.nl/DAWO/mirror-treefmt-nix"
       },
