@@ -272,6 +272,13 @@
         }) screens
       );
 
+      # Bump when the files below must be thrown away once more, because the
+      # generated layout changed in a way that does not merge with what is in a
+      # user's home (renumbered containments, a removed applet). Every user
+      # loses their own Plasma changes once when this changes, so not lightly.
+      layoutEpoch = "1";
+      epochStamp = ".local/state/dawo/kde-layout-epoch";
+
     in
     {
       imports = [
@@ -279,18 +286,38 @@
       ];
 
       config = lib.mkIf config.dawo.desktop.plasma.enable {
+        # The files maid writes the defaults into are removed once per user,
+        # not at every boot. They used to go at every boot and on every switch,
+        # which took a user's pinned launchers, desktop widgets and theme with
+        # them. Now: a home without the stamp (made before this, or never
+        # logged into) or with an older epoch is cleaned once; the user's next
+        # login writes the current stamp through maid, and from then on the
+        # files are theirs. maid-kconfig still applies the keys this module
+        # sets at every login; keys it does not set (pinned launchers, added
+        # widgets) are left alone.
         systemd.services."kdeconfig-cleanup" = {
           wantedBy = [ "maid-system-activation.service" ];
+          before = [ "maid-system-activation.service" ];
           script = ''
             set -eu
-            find /home/*/.config -maxdepth 1 -type f -name "kactivitymanagerdrc" -delete
-            find /home/*/.config -maxdepth 1 -type f -name "kcminputrc" -delete
-            find /home/*/.config -maxdepth 1 -type f -name "kdeglobals" -delete
-            find /home/*/.config -maxdepth 1 -type f -name "kscreenlockerrc" -delete
-            find /home/*/.config -maxdepth 1 -type f -name "kwinrc" -delete
-            find /home/*/.config -maxdepth 1 -type f -name "plasmarc" -delete
-            find /home/*/.config -maxdepth 1 -type f -name "plasmashellrc" -delete
-            find /home/*/.config -maxdepth 1 -type f -name "plasma-org.kde.plasma.desktop-appletsrc" -delete
+            shopt -s nullglob
+            for home in /home/*/; do
+              stamp="$home${epochStamp}"
+              if [ -f "$stamp" ] && [ "$(head -c 16 "$stamp")" = "${layoutEpoch}" ]; then
+                continue
+              fi
+              [ -d "$home.config" ] || continue
+              find "$home.config" -maxdepth 1 -type f \( \
+                -name "kactivitymanagerdrc" -o \
+                -name "kcminputrc" -o \
+                -name "kdeglobals" -o \
+                -name "kscreenlockerrc" -o \
+                -name "kwinrc" -o \
+                -name "plasmarc" -o \
+                -name "plasmashellrc" -o \
+                -name "plasma-org.kde.plasma.desktop-appletsrc" \
+              \) -delete
+            done
           '';
           serviceConfig = {
             Type = "oneshot";
@@ -319,6 +346,10 @@
         maid.sharedModules = [
           {
             packages = [ pkgs.git ];
+
+            # Read by kdeconfig-cleanup: this user's Plasma files have been
+            # reset for this layout epoch, leave them alone.
+            file.home.${epochStamp}.text = layoutEpoch;
 
             file.home.".face".source = ../../artwork/icons/logo-rijksoverheid-square.png;
             file.home.".face.icon".source = ../../artwork/icons/logo-rijksoverheid-square.png;
