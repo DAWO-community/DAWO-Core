@@ -5,7 +5,12 @@
   # an unknown fleet model can rely on this base + nixos-facter instead of a
   # hand-written module. See hardware.md for the pick/look-up/make convention.
   flake.modules.nixos.hardware-dawo-base =
-    { config, lib, ... }:
+    {
+      config,
+      lib,
+      pkgs,
+      ...
+    }:
     {
       nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
 
@@ -25,6 +30,24 @@
       # it does not depend on kmod-static-nodes having run, and a user cannot
       # load it later: that needs root.
       boot.kernelModules = lib.mkIf config.hardware.bluetooth.enable [ "uhid" ];
+
+      # The line above is not enough on its own. On vng05497 (2026-12-11)
+      # systemd-modules-load loaded nothing from modules-load.d at boot, uhid
+      # included, without an error, and bluetoothd logged "input-hog profile
+      # accept failed" for both devices. It only came after a switch restarted
+      # modules-load. So load it ourselves, right before bluetoothd. A unit of
+      # its own, because bluetooth.service is sandboxed without
+      # CAP_SYS_MODULE.
+      systemd.services.dawo-uhid = lib.mkIf config.hardware.bluetooth.enable {
+        description = "Load uhid for Bluetooth LE keyboards and mice";
+        wantedBy = [ "bluetooth.service" ];
+        before = [ "bluetooth.service" ];
+        serviceConfig = {
+          Type = "oneshot";
+          RemainAfterExit = true;
+          ExecStart = "${pkgs.kmod}/bin/modprobe uhid";
+        };
+      };
 
       # NTFS read/write for USB sticks/disks formatted on Windows.
       boot.supportedFilesystems = [ "ntfs" ];
