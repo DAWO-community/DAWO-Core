@@ -1,14 +1,82 @@
 # Changelog
 
-## Unreleased
+## 0.5.0
+
+sshd is now optional while the SSH hardening stays mandatory, TPM2 disk unlock
+is bound to the real root volume, and Bluetooth LE input, Plasma layouts,
+directory login and Wi-Fi at the login screen work as people expect.
 
 Breaking:
 
-Due to #195, the SSH hardening moved from `dawo.ssh` to `dawo.sshBaseline`.
-Downstreams that set `dawo.ssh.options.maxAuthTries` should set
-`dawo.sshBaseline.options.maxAuthTries` instead. `dawo.ssh.enable` now only
-turns sshd on or off: it is on by default, a host may set it to `false`, and the
-hardening applies either way.
+- feat(ssh)!: the SSH hardening moved from `dawo.ssh` to `dawo.sshBaseline`,
+  forced on like the other baseline blocks. `dawo.ssh.enable` now only turns
+  sshd on or off: on by default, a host may set it to `false`, and the
+  hardening applies either way (`dawo-verify` passes the SSH rules with sshd
+  off). `dawo.ssh.options.maxAuthTries` is now
+  `dawo.sshBaseline.options.maxAuthTries`; the old name still works, with a
+  warning, until fleets and consoles have moved. agenix moved to its own
+  `nixos-secrets` module, which generates host keys without sshd #195 #274
+- fix(boot): TPM2 unlock refuses `boot.initrd.systemd.emergencyAccess = true`,
+  because an unauthenticated stage 1 shell could unseal the disk key (see
+  Security). A hashed password is still allowed
+- fix(auto-update): under Secure Boot (lanzaboote), comin's deployments got
+  no boot entry, so a reboot went back to the last manual `nixos-rebuild` and
+  kernel updates never booted. comin now sets the system profile and runs
+  `switch-to-configuration boot` after a deployment. Devices that already have
+  Secure Boot on need one `nixos-rebuild boot`, or two deployments without a
+  reboot in between, before this takes effect
+
+Security:
+
+- fix(boot): with `dawo.diskUnlock.tpm2.enable`, the TPM released the disk
+  key to whatever the initrd booted into as long as PCR 7 matched, so a root
+  volume swapped in under the same label could unseal the real key. The root
+  volume now measures its key into PCR 15 after every unlock, and the key is
+  enrolled against PCR 15 at zero, so it is released only before any volume is
+  unlocked. `checks.tpm2-unlock-vm` tests this with a software TPM. Devices
+  enrolled against PCR 7 alone keep unlocking without this protection until
+  they are re-enrolled (docs/secureboot-tpm.md)
+
+New:
+
+- feat(localization): `dawo.localization.options.keyboardLayout` (default
+  `"us"`) and `keyboardVariant` (default `""`, so existing devices do not
+  change). `"intl"` gives US international with dead keys, as Dutch users know
+  it from Windows. Applies to the login screens, Plasma and GNOME as a default
+  a user can change; the text console and disk passphrase prompt keep the
+  plain layout #275
+- feat(flatpak): `dawo.flatpak.userInstalls` lets users install Flatpaks from
+  Flathub into their own installation, in Discover or with
+  `flatpak install --user`, without an administrator. The system installation
+  is still exactly `services.flatpak.packages`, and its Flathub remote is
+  dropped by default. Off by default: what users install is outside
+  `flake.lock` #273
+- feat(users): `dawo.bootstrapUser.enforcePassword` resets the break-glass
+  account to `initialHashedPassword` at every activation when it differs, so
+  a password kept in a vault no longer drifts with `mutableUsers`. Requires
+  `initialHashedPassword`; off by default #278
+
+Other changes:
+
+- fix(bluetooth): `uhid` is loaded by a `dawo-uhid` service before
+  `bluetoothd`, also on a switch, so Bluetooth LE keyboards and mice type and
+  move instead of only pairing #271
+- fix(plasma): a user's panel, pinned launchers, widgets and theme survive a
+  reboot. Plasma files are cleaned once per layout epoch instead of at every
+  boot; bump `layoutEpoch` to reset everyone once. The cleanup no longer fails
+  on a first boot without homes #272 #209
+- fix(polkit): the active local session may save Wi-Fi networks as system
+  connections, so a network a user adds is also there at the login screen. A
+  remote or inactive session still needs an administrator #213
+- fix(sddm): with `dawo.identity.enable`, local accounts (including `dawo`)
+  are hidden, so SDDM opens on the user name field with the last user filled
+  in. `dawo` still logs in by typing its name #277
+- fix(identity): directory users whose `loginShell` is `/bin/sh` (the FreeIPA
+  default) get bash instead of bash's POSIX mode #276
+- fix(maid): `maid-activation` waits up to 60 s for a directory user to
+  resolve, so a switch that restarts sssd no longer fails and makes comin keep
+  the old generation #279
+- chore(deps): flake inputs updated 2026-12-11
 
 ## 0.4.0
 
