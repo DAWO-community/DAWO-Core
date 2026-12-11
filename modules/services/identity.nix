@@ -327,8 +327,14 @@
                 # bash; anything else not in /etc/shells, nologin included,
                 # becomes nologin, so an account the directory disabled stays
                 # disabled.
+                #
+                # /bin/sh is FreeIPA's default loginShell. It does exist on
+                # NixOS, so allowed_shells alone lets it through and the user
+                # lands in bash's POSIX mode (an "sh-5.3$" prompt, no bashrc).
+                # Vetoed, so it becomes bash as well.
                 nss = {
-                  allowed_shells = "/bin/bash, /usr/bin/bash, /bin/sh";
+                  allowed_shells = "/bin/bash, /usr/bin/bash";
+                  vetoed_shells = "/bin/sh";
                   shell_fallback = "/run/current-system/sw/bin/bash";
                 };
                 "domain/${id.domain}" = {
