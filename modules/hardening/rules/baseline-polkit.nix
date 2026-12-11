@@ -71,5 +71,45 @@
       };
       verify = ''grep -q "udisks2.filesystem-mount" /etc/polkit-1/rules.d/*.rules 2>/dev/null'';
     };
+
+    "polkit-wifi-for-all-users" = {
+      title = "A Wi-Fi network a user adds also works at the login screen";
+      severity = "baseline";
+      tags = [ "desktop" ];
+      why = ''
+        A laptop with directory login needs a network at the login screen:
+        without one the directory cannot be reached, and someone who has not
+        logged in on this device before cannot log in at all. The login
+        screen has no network control of its own.
+
+        plasma-nm saves a new Wi-Fi network for all users, with its password
+        in the system connection, only when NetworkManager lets the user
+        modify system connections without asking. NetworkManager's own
+        policy asks for an administrator, so plasma-nm silently saves the
+        network for that one user instead, with the password in their
+        wallet, and it comes up only after they have logged in. Seen on
+        2026-12-11: a user's home Wi-Fi was there in the session and absent
+        at the login screen, which looked like a forgotten network.
+
+        The active local session may therefore change system connections.
+        It could already join and leave networks; this lets it also keep
+        the ones it joins. A remote or inactive session still asks.
+      '';
+      config = _: {
+        security.polkit.extraConfig = ''
+          // System network connections stay with the person at the keyboard,
+          // so a Wi-Fi they add is saved for all users and is there at the
+          // login screen. Exact match; the other NetworkManager actions keep
+          // their own policy.
+          polkit.addRule(function(action, subject) {
+            if (action.id == "org.freedesktop.NetworkManager.settings.modify.system"
+                && subject.local && subject.active) {
+              return polkit.Result.YES;
+            }
+          });
+        '';
+      };
+      verify = ''grep -q "NetworkManager.settings.modify.system" /etc/polkit-1/rules.d/*.rules 2>/dev/null'';
+    };
   };
 }
